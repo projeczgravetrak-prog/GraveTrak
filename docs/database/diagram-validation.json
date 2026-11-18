@@ -1,0 +1,33 @@
+{
+  "audit_snapshot": "2026-11-14T21:46:36+08:00",
+  "validation": [
+    {
+      "file": "live-schema.dbml",
+      "tables": 39,
+      "columns": 393,
+      "foreign_keys": 62,
+      "result": "passed"
+    },
+    {
+      "file": "latest-code-schema.dbml",
+      "tables": 40,
+      "columns": 406,
+      "foreign_keys": 64,
+      "result": "passed"
+    }
+  ],
+  "diagrams": [
+    {
+      "file": "live-overview.svg",
+      "entities": 16,
+      "relationships": 22,
+      "result": "rendered"
+    },
+    {
+      "file": "latest-code-overview.svg",
+      "entities": 17,
+      "relationships": 23,
+      "result": "rendered"
+    }
+  ]
+}

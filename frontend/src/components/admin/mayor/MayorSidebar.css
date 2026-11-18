@@ -1,0 +1,37 @@
+.sidebar.mayor-sidebar { --mayor-nav-soft: color-mix(in srgb, var(--accent) 7%, var(--bg-surface)); background: var(--bg-surface) !important; border-right: 1px solid var(--border); box-shadow: 4px 0 24px rgba(20, 48, 70, .04); backdrop-filter: none !important; }
+.mayor-sidebar .mayor-sidebar-menu { padding: 14px 12px; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+.mayor-sidebar-group { display: grid; gap: 5px; }
+.mayor-sidebar-group + .mayor-sidebar-group { margin-top: 18px; }
+.mayor-sidebar-group-label { margin: 5px 10px 6px; color: var(--text-muted); font-size: 9px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; }
+.mayor-sidebar-link { display: flex; align-items: center; position: relative; gap: 10px; width: 100%; min-height: 61px; padding: 10px; border: 1px solid transparent; border-radius: 12px; background: transparent; color: var(--text-secondary); font: inherit; text-align: left; cursor: pointer; transition: background .15s ease, border-color .15s ease; }
+.mayor-sidebar-link:hover { background: var(--mayor-nav-soft); }
+.mayor-sidebar-link.active { background: var(--mayor-nav-soft); border-color: color-mix(in srgb, var(--accent) 24%, transparent); color: var(--accent); }
+.mayor-sidebar-link.active::before { content: ''; position: absolute; left: -1px; top: 16px; bottom: 16px; width: 3px; border-radius: 4px; background: var(--accent); }
+.mayor-sidebar-icon { display: grid; place-items: center; width: 30px; height: 32px; flex: 0 0 30px; border-radius: 9px; }
+.mayor-sidebar-icon svg { width: 19px; height: 19px; }
+.mayor-sidebar-link.active .mayor-sidebar-icon { background: color-mix(in srgb, var(--accent) 10%, transparent); }
+.mayor-sidebar-copy { display: grid; gap: 4px; min-width: 0; flex: 1; }
+.mayor-sidebar-label { font-size: 12px; font-weight: 650; line-height: 1.4; }
+.mayor-sidebar-description { color: var(--text-muted); font-size: 10px; line-height: 1.4; }
+.mayor-sidebar-mobile-label { display: none; }
+.mayor-sidebar-badge { flex-shrink: 0; min-width: 20px; padding: 3px 5px; border-radius: 7px; background: var(--accent); color: #fff; font-size: 10px; font-weight: 700; text-align: center; }
+.mayor-sidebar-footer { display: flex; align-items: center; gap: 9px; padding: 16px 12px; flex-shrink: 0; background: var(--mayor-nav-soft); border-top: 1px solid var(--border); }
+.mayor-sidebar-avatar { display: grid; place-items: center; flex: 0 0 34px; height: 34px; border-radius: 10px; background: var(--accent); color: #fff; font-size: 12px; font-weight: 700; }
+.mayor-sidebar-account { min-width: 0; flex: 1; display: grid; gap: 4px; }
+.mayor-sidebar-account strong { font-size: 12px; color: var(--text-primary); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.mayor-sidebar-account > span { color: var(--text-muted); font-size: 10px; line-height: 1.4; }
+.mayor-sidebar-signout { display: grid; place-items: center; width: 36px; height: 40px; flex-shrink: 0; border: 1px solid var(--border); border-radius: 9px; background: var(--bg-surface); color: var(--text-secondary); cursor: pointer; }
+.mayor-sidebar :is(button):focus-visible { outline: 3px solid var(--accent); outline-offset: -3px; }
+@media (max-width: 768px) {
+  .sidebar.mayor-sidebar { background: var(--bg-surface) !important; box-shadow: 0 -4px 20px rgba(20, 48, 70, .08) !important; border-top-color: var(--border) !important; }
+  .mayor-sidebar-footer, .mayor-sidebar-group-label, .mayor-sidebar-description, .mayor-sidebar-label { display: none; }
+  .mayor-sidebar .mayor-sidebar-menu { display: flex; justify-content: flex-start !important; padding: 0 4px !important; gap: 5px !important; }
+  .mayor-sidebar-group { display: contents; }
+  .mayor-sidebar-link { flex: 0 0 84px; width: 84px; height: 60px; min-height: 60px; flex-direction: column; justify-content: center; gap: 3px; padding: 5px 3px; border-radius: 10px; text-align: center; }
+  .mayor-sidebar-link.active::before { top: 0; bottom: auto; left: 25px; width: 32px; height: 3px; }
+  .mayor-sidebar-icon { flex: 0 0 26px; height: 26px; }
+  .mayor-sidebar-copy { flex: 0; }
+  .mayor-sidebar-mobile-label { display: block; font-size: 10px; line-height: 1.2; font-weight: 600; }
+  .mayor-sidebar-badge { position: absolute; right: 3px; top: 2px; font-size: 9px; padding: 2px 4px; }
+}
+@media (prefers-reduced-motion: reduce) { .mayor-sidebar-link { transition: none; } }

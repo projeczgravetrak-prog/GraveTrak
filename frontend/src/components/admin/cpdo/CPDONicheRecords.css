@@ -1,0 +1,130 @@
+.cpdo-niche-records { color: var(--text-primary); }
+.cpdo-niche-records *, .cpdo-niche-details * { box-sizing: border-box; }
+.cpdo-niche-records .page-title { margin: 5px 0 6px; }
+.cpdo-niche-records .page-sub { margin: 0; }
+.cpdo-niche-records .cpdo-niche-header { align-items: center; gap: 20px; flex-wrap: wrap; margin-bottom: 22px; }
+.cpdo-niche-eyebrow { font-size: 10px; font-weight: 750; letter-spacing: 1px; text-transform: uppercase; color: var(--accent); }
+.cpdo-niche-records label { display: grid; gap: 7px; min-width: 0; font-size: 11px; font-weight: 650; color: var(--text-secondary); }
+.cpdo-niche-records :is(input, select) { width: 100%; min-width: 0; min-height: 43px; padding: 10px 12px; background: var(--bg-card); border: 1px solid var(--border); border-radius: 9px; color: var(--text-primary); font: inherit; font-size: 12px; }
+.cpdo-niche-cemetery { width: 190px; }
+.cpdo-niche-summary { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 12px; }
+.cpdo-niche-stat { display: grid; gap: 9px; min-width: 0; padding: 16px; border: 1px solid var(--border); border-radius: 13px; text-align: left; background: var(--bg-card); color: var(--text-primary); font: inherit; cursor: pointer; transition: border-color .15s, background .15s; }
+.cpdo-niche-stat > span { color: var(--text-secondary); font-size: 11px; font-weight: 650; }
+.cpdo-niche-stat > strong { font-size: 28px; line-height: 1.1; font-variant-numeric: tabular-nums; letter-spacing: -.6px; }
+.cpdo-niche-stat small { display: flex; justify-content: space-between; font-size: 10px; color: var(--text-muted); }
+.cpdo-niche-stat[aria-pressed="true"] { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 5%, var(--bg-card)); }
+.cpdo-niche-stat:hover { border-color: var(--accent); }
+.cpdo-niche-stat.available strong { color: var(--emerald); }
+.cpdo-niche-stat.occupied strong, .cpdo-niche-stat.total strong { color: var(--accent); }
+.cpdo-niche-stat.reserved strong, .cpdo-niche-stat.maintenance strong { color: var(--amber); }
+.cpdo-niche-totals-note { font-size: 11px; line-height: 1.5; color: var(--text-muted); margin: 10px 0 22px; }
+.cpdo-niche-directory { border: 1px solid var(--border); border-radius: 15px; background: var(--bg-card); overflow: hidden; }
+.cpdo-niche-directory-header { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 20px 20px 18px; }
+.cpdo-niche-directory-header h2 { font-size: 15px; margin: 0 0 6px; }
+.cpdo-niche-directory-header p { font-size: 12px; color: var(--text-secondary); margin: 0; }
+.cpdo-niche-filters { display: grid; grid-template-columns: minmax(0, 2fr) repeat(2, minmax(0, 1fr)); gap: 12px; padding: 0 20px; }
+.cpdo-niche-filter-tools { display: flex; align-items: center; gap: 14px; padding: 12px 20px; }
+.cpdo-niche-records .btn { font-size: 11px; min-height: 38px; box-shadow: none; }
+.cpdo-niche-clear { color: var(--accent); border: 0; padding: 10px 0; font: inherit; font-size: 11px; font-weight: 650; background: none; cursor: pointer; }
+.cpdo-niche-more-filters { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; padding: 14px; margin: 0 20px 12px; background: var(--bg-surface); border: 1px solid var(--border); border-radius: 10px; }
+.cpdo-niche-filter-chips { display: flex; flex-wrap: wrap; gap: 7px; padding: 0 20px 14px; }
+.cpdo-niche-filter-chips button { display: flex; align-items: center; gap: 9px; max-width: 100%; padding: 6px 9px; border: 1px solid var(--border); border-radius: 7px; background: color-mix(in srgb, var(--accent) 5%, var(--bg-card)); color: var(--text-secondary); font: inherit; font-size: 10px; text-align: left; overflow-wrap: anywhere; cursor: pointer; }
+.cpdo-niche-filter-chips button span { font-size: 15px; }
+.cpdo-niche-results-heading { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 12px 20px; border-top: 1px solid var(--border); color: var(--text-secondary); font-size: 11px; }
+.cpdo-niche-results-heading > span:first-child { font-weight: 650; color: var(--text-primary); }
+.cpdo-niche-table table { width: 100%; table-layout: fixed; border-collapse: collapse; }
+.cpdo-niche-table th { padding: 12px 16px; text-align: left; color: var(--text-secondary); background: var(--bg-surface); font-size: 10px; font-weight: 650; border-block: 1px solid var(--border); }
+.cpdo-niche-table th:nth-child(1) { width: 26%; }
+.cpdo-niche-table th:nth-child(2) { width: 28%; }
+.cpdo-niche-table th:nth-child(3) { width: 15%; }
+.cpdo-niche-table th:nth-child(4) { width: 13%; }
+.cpdo-niche-table th:nth-child(5) { width: 18%; }
+.cpdo-niche-table td { padding: 17px 16px; border-bottom: 1px solid var(--border); vertical-align: middle; font-size: 12px; line-height: 1.5; overflow-wrap: anywhere; }
+.cpdo-niche-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 3%, transparent); }
+.cpdo-niche-identity, .cpdo-niche-location { display: grid; gap: 5px; min-width: 0; }
+.cpdo-niche-identity strong, .cpdo-niche-location strong { font-size: 12px; line-height: 1.5; }
+.cpdo-niche-identity small { font-size: 10px; color: var(--text-muted); overflow-wrap: anywhere; }
+.cpdo-niche-identity .cpdo-niche-no-name { font-weight: 500; color: var(--text-secondary); }
+.cpdo-niche-location span { font-size: 11px; color: var(--text-secondary); }
+.cpdo-niche-location small { font-size: 10px; color: var(--text-muted); }
+.cpdo-niche-incomplete { color: var(--amber); font-size: 10px; }
+.cpdo-niche-date { display: block; font-size: 11px; color: var(--text-secondary); line-height: 1.7; }
+.cpdo-niche-muted { color: var(--text-muted); }
+.cpdo-niche-status { display: inline-block; width: fit-content; padding: 5px 8px; border-radius: 6px; background: #80808012; color: var(--text-secondary); font-size: 10px; font-weight: 650; line-height: 1.4; }
+.cpdo-niche-status.available { color: var(--emerald); background: color-mix(in srgb, var(--emerald) 10%, transparent); }
+.cpdo-niche-status.occupied { color: var(--accent); background: color-mix(in srgb, var(--accent) 10%, transparent); }
+.cpdo-niche-status.reserved, .cpdo-niche-status.maintenance { color: var(--amber); background: color-mix(in srgb, var(--amber) 12%, transparent); }
+.cpdo-niche-row-actions { display: grid; justify-items: start; gap: 7px; }
+.cpdo-niche-records .cpdo-niche-row-actions .btn { min-height: 34px; padding: 6px 10px; white-space: normal; border-color: color-mix(in srgb, var(--accent) 25%, var(--border)); color: var(--accent); }
+.cpdo-niche-layout-link { padding: 5px 0; border: 0; background: none; color: var(--text-secondary); font: inherit; font-size: 10px; cursor: pointer; }
+.cpdo-niche-layout-link:hover { color: var(--accent); text-decoration: underline; }
+.cpdo-niche-layout-link span { padding-left: 3px; }
+.cpdo-niche-mobile-records { display: none; }
+.cpdo-niche-pagination { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; padding: 16px 20px; font-size: 11px; color: var(--text-secondary); }
+.cpdo-niche-pagination nav { display: flex; align-items: center; gap: 12px; }
+.cpdo-niche-pagination nav span { white-space: nowrap; }
+.cpdo-niche-record-note { font-size: 11px; color: var(--text-muted); line-height: 1.6; margin: 14px 0 0; }
+.cpdo-niche-empty { padding: 38px 20px; text-align: center; border-block: 1px solid var(--border); }
+.cpdo-niche-empty strong { font-size: 14px; }
+.cpdo-niche-empty p { color: var(--text-secondary); font-size: 12px; margin: 8px 0 14px; }
+.cpdo-niche-error { display: grid; justify-items: start; gap: 10px; padding: 18px 20px; font-size: 12px; color: var(--red); border-block: 1px solid var(--border); }
+.cpdo-niche-records :is(button, input, select):focus-visible, .cpdo-niche-details button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.cpdo-niche-details { position: fixed; inset: 0 0 0 auto; width: min(480px, 100vw); max-width: 100vw; height: 100dvh; max-height: 100dvh; margin: 0; padding: 0; border: 0; border-left: 1px solid var(--border); background: var(--bg-card); color: var(--text-primary); box-shadow: -10px 0 45px #0002; }
+.cpdo-niche-details[open] { display: flex; flex-direction: column; animation: cpdo-niche-drawer-enter .18s ease-out; }
+.cpdo-niche-details::backdrop { background: #0d1b3240; }
+.cpdo-niche-details > header { flex-shrink: 0; display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 24px; border-bottom: 1px solid var(--border); }
+.cpdo-niche-details h2 { font-size: 21px; margin: 7px 0 0; }
+.cpdo-niche-details .btn { font-size: 12px; min-height: 42px; }
+.cpdo-niche-details-body { min-height: 0; overflow-y: auto; flex: 1; padding: 24px; }
+.cpdo-niche-details-reference { display: flex; align-items: flex-start; flex-wrap: wrap; gap: 12px; padding-bottom: 22px; overflow-wrap: anywhere; }
+.cpdo-niche-details-reference > strong { flex: 1; min-width: 0; font-size: 14px; }
+.cpdo-niche-details-body section { border-top: 1px solid var(--border); padding: 20px 0; }
+.cpdo-niche-details h3 { margin: 0 0 16px; font-size: 14px; }
+.cpdo-niche-details dl { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; margin: 0; }
+.cpdo-niche-details dt { font-size: 11px; color: var(--text-muted); }
+.cpdo-niche-details dd { margin: 6px 0 0; font-size: 13px; overflow-wrap: anywhere; }
+.cpdo-niche-person { display: grid; gap: 8px; margin-bottom: 10px; padding: 14px; border: 1px solid var(--border); border-radius: 10px; font-size: 13px; overflow-wrap: anywhere; }
+.cpdo-niche-person span, .cpdo-niche-details-body p { font-size: 12px; color: var(--text-secondary); line-height: 1.6; }
+.cpdo-niche-details-body .cpdo-niche-details-note { color: var(--amber); }
+.cpdo-niche-details > footer { flex-shrink: 0; display: flex; flex-wrap: wrap; gap: 10px; padding: 18px 24px; border-top: 1px solid var(--border); }
+.cpdo-niche-details > footer .btn { flex: 1 1 120px; white-space: normal; }
+@keyframes cpdo-niche-drawer-enter { from { opacity: 0; transform: translateX(20px); } to { opacity: 1; transform: translateX(0); } }
+@media (max-width: 1100px) {
+  .cpdo-niche-summary { gap: 8px; }
+  .cpdo-niche-stat { padding: 14px 11px; }
+  .cpdo-niche-stat > strong { font-size: 25px; }
+  .cpdo-niche-stat > span { font-size: 10px; }
+}
+@media (max-width: 900px) {
+  .cpdo-niche-table { display: none; }
+  .cpdo-niche-mobile-records { display: grid; gap: 12px; padding: 0 18px; }
+  .cpdo-niche-mobile-card { min-width: 0; padding: 16px; border: 1px solid var(--border); border-radius: 11px; }
+  .cpdo-niche-mobile-heading { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; margin-bottom: 14px; }
+  .cpdo-niche-mobile-heading .cpdo-niche-status { flex-shrink: 0; }
+  .cpdo-niche-mobile-card .cpdo-niche-row-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 18px; border-top: 1px solid var(--border); padding-top: 12px; margin-top: 12px; }
+  .cpdo-niche-mobile-dates { display: grid; grid-template-columns: 80px minmax(0, 1fr); gap: 8px; margin-top: 12px; font-size: 11px; color: var(--text-muted); }
+}
+@media (max-width: 600px) {
+  .cpdo-niche-records .cpdo-niche-header { align-items: flex-start; gap: 16px; }
+  .cpdo-niche-records .cpdo-niche-cemetery { width: 100%; }
+  .cpdo-niche-summary { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .cpdo-niche-stat.total { grid-column: 1 / -1; grid-template-columns: 1fr auto; align-items: center; }
+  .cpdo-niche-stat.total small { grid-column: 1 / -1; }
+  .cpdo-niche-stat { gap: 7px; padding: 13px 14px; }
+  .cpdo-niche-stat > span { font-size: 11px; }
+  .cpdo-niche-directory-header { align-items: flex-start; flex-wrap: wrap; padding: 18px 16px; }
+  .cpdo-niche-filters { grid-template-columns: repeat(2, minmax(0, 1fr)); padding: 0 16px; }
+  .cpdo-niche-search { grid-column: 1 / -1; }
+  .cpdo-niche-filter-tools { padding: 12px 16px; }
+  .cpdo-niche-more-filters { grid-template-columns: 1fr; margin-inline: 16px; }
+  .cpdo-niche-filter-chips { padding-inline: 16px; }
+  .cpdo-niche-results-heading { padding: 12px 16px; }
+  .cpdo-niche-mobile-records { padding: 0 12px; }
+  .cpdo-niche-mobile-card { padding: 14px; }
+  .cpdo-niche-records .cpdo-niche-row-actions .btn, .cpdo-niche-layout-link { min-height: 42px; }
+  .cpdo-niche-pagination { padding: 16px; justify-content: center; }
+  .cpdo-niche-pagination nav { width: 100%; justify-content: space-between; gap: 8px; }
+  .cpdo-niche-details > header, .cpdo-niche-details-body { padding: 20px; }
+  .cpdo-niche-details > footer { padding: 16px 20px; }
+}
+@media (prefers-reduced-motion: reduce) { .cpdo-niche-stat { transition: none; } .cpdo-niche-details[open] { animation: none; } }

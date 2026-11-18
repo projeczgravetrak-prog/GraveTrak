@@ -1,0 +1,19 @@
+.cemetery-layout-preview { display: block; width: 100%; height: auto; aspect-ratio: 1; font-family: ui-sans-serif, system-ui, sans-serif; }
+.cemetery-layout-preview .layout-boundary-shadow { fill: #344f3d; opacity: .12; }
+.cemetery-layout-preview .layout-boundary { stroke: #617655; stroke-width: 3; fill: #e3ebd3; stroke-linejoin: round; }
+.cemetery-layout-preview .layout-section { fill: #aac28f; stroke: #3c5842; stroke-width: 1.5; stroke-linejoin: round; }
+.cemetery-layout-preview .layout-cells { fill: #fffdf4; stroke: #687a5d; stroke-width: .55; stroke-linejoin: round; }
+.cemetery-layout-preview .layout-pathway-edge { stroke: #9c9d85; stroke-width: 6; fill: none; stroke-linejoin: round; stroke-linecap: round; }
+.cemetery-layout-preview .layout-pathway { stroke: #fffdf6; stroke-width: 4; fill: none; stroke-linejoin: round; stroke-linecap: round; }
+.cemetery-layout-preview .layout-section-label rect { fill: #314e3c; stroke: #faf9f3; stroke-width: 1; }
+.cemetery-layout-preview .layout-section-label text { fill: #fffdf4; font-weight: 700; }
+.cemetery-layout-preview .layout-kicker { fill: #6d7966; font-size: 12px; font-weight: 600; letter-spacing: 2px; }
+.cemetery-layout-preview .layout-north { fill: #344f3d; font-size: 17px; font-weight: 700; }
+.cemetery-layout-preview .layout-entrance circle { fill: #b4533d; stroke: #fffdf4; stroke-width: 3; }
+.cemetery-layout-preview .layout-entrance path { fill: none; stroke: #b4533d; stroke-width: 2; }
+.cemetery-layout-preview .layout-entrance rect { fill: #fffdf4; stroke: #d8c3aa; stroke-width: 1; }
+.cemetery-layout-preview .layout-entrance text { fill: #9b4531; font-size: 10px; font-weight: 800; letter-spacing: .6px; }
+.cemetery-layout-preview .layout-scale path { stroke: #6d7966; stroke-width: 2; fill: none; }
+.cemetery-layout-preview .layout-scale text, .cemetery-layout-preview .layout-footnote { fill: #6d7966; font-size: 11px; letter-spacing: .6px; }
+.cemetery-layout-preview.is-thumbnail :is(.layout-kicker, .layout-footnote, .layout-scale, .layout-compass),
+.cemetery-layout-preview.is-thumbnail .layout-entrance :is(rect, text) { display: none; }

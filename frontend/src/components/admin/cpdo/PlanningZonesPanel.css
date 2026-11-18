@@ -1,0 +1,58 @@
+#panel-planning .planning-browser { display: flex; flex-direction: column; overflow: hidden; background: var(--bg-surface); border: 1px solid var(--border); box-shadow: 0 4px 15px #00000014; color: var(--text-primary); }
+.planning-browser-header { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-shrink: 0; }
+.planning-browser-header h2 { margin: 0; font-size: 15px; }
+.planning-browser-header p { margin: 4px 0 0; color: var(--text-secondary); font-size: 10px; }
+.planning-browser-toolbar { flex-shrink: 0; padding-top: 12px; }
+.planning-browser-tabs { display: flex; gap: 4px; padding: 4px; background: var(--bg-base); border: 1px solid var(--border); border-radius: 10px; }
+.planning-browser-tabs button { flex: 1; display: flex; align-items: center; justify-content: center; gap: 6px; min-height: 38px; border: 0; border-radius: 7px; background: transparent; color: var(--text-secondary); font: inherit; font-size: 12px; font-weight: 650; cursor: pointer; }
+.planning-browser-tabs button[aria-selected="true"] { background: var(--accent); color: #fff; }
+.planning-browser-tabs button span { padding: 2px 5px; border-radius: 5px; font-size: 10px; background: #8080801a; }
+.planning-browser-search { display: grid; gap: 6px; margin: 12px 0 8px; }
+.planning-browser-search label { font-size: 11px; font-weight: 650; }
+.planning-browser input, .planning-browser select { width: 100%; min-width: 0; box-sizing: border-box; min-height: 40px; }
+.planning-browser-shortcuts { display: flex; justify-content: space-between; gap: 8px; padding-bottom: 10px; }
+.planning-browser-map-filter { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 10px; padding: 6px 8px; border: 1px solid var(--border); border-radius: 9px; background: color-mix(in srgb, var(--accent) 7%, var(--bg-card)); }
+.planning-browser-map-filter p { min-width: 0; margin: 0; color: var(--text-secondary); font-size: 11px; line-height: 1.4; overflow-wrap: anywhere; }
+.planning-browser-map-filter p span { text-transform: capitalize; }
+.planning-browser .planning-browser-clear-map { flex-shrink: 0; min-height: 34px; padding: 6px 8px; color: var(--accent); }
+.planning-browser-filters { display: grid; gap: 8px; margin-bottom: 12px; padding: 10px; border-radius: 9px; background: var(--bg-base); border: 1px solid var(--border); font-size: 11px; }
+.planning-browser-filters label { display: grid; gap: 4px; }
+.planning-browser-results { min-height: 0; overflow-y: auto; overflow-x: hidden; overscroll-behavior: contain; scroll-padding-block: 8px; padding: 2px 3px 2px 0; }
+.planning-browser-card { border: 1px solid var(--border); border-radius: 10px; margin-bottom: 8px; overflow: hidden; background: var(--bg-card); transition: border-color .15s; }
+.planning-browser-card:last-child { margin-bottom: 0; }
+.planning-browser-card.selected { border-color: var(--accent); }
+.planning-browser-card-summary { width: 100%; display: grid; gap: 6px; padding: 12px; border: 0; background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.planning-browser-card-summary:hover { background: color-mix(in srgb, var(--accent) 5%, transparent); }
+.planning-browser-card-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
+.planning-browser-card-heading > strong { min-width: 0; font-size: 13px; line-height: 1.4; overflow-wrap: anywhere; }
+.planning-browser-status { flex-shrink: 0; padding: 3px 6px; border-radius: 6px; background: color-mix(in srgb, var(--accent) 9%, var(--bg-card)); color: var(--accent); font-size: 9px; line-height: 1.3; text-transform: capitalize; }
+.planning-browser-status.status-maintenance { color: var(--amber); background: #e9af581a; }
+.planning-browser-card-counts { color: var(--text-secondary); font-size: 11px; }
+.planning-browser-card-summary small { color: var(--text-muted); font-size: 10px; }
+.planning-browser-card-hint { display: flex; align-items: center; justify-content: space-between; color: var(--text-secondary); font-size: 10px; }
+.planning-browser-card-hint > span { font-size: 15px; }
+.planning-browser-card-actions { display: grid; gap: 7px; padding: 10px 12px 12px; border-top: 1px solid var(--border); background: color-mix(in srgb, var(--accent) 3%, var(--bg-card)); animation: planning-actions-enter .15s ease-out; }
+.planning-browser-card-actions > p { margin: 0 0 2px; font-size: 11px; color: var(--text-secondary); }
+.planning-browser .btn { min-height: 38px; font-size: 11px; white-space: normal; }
+.planning-browser-more summary { cursor: pointer; font-size: 10px; color: var(--text-secondary); padding: 7px 0; }
+.planning-browser-more .btn { width: 100%; }
+.planning-browser .planning-browser-archive { color: var(--red); border-color: color-mix(in srgb, var(--red) 30%, var(--border)); }
+.planning-browser-footer { flex-shrink: 0; padding-top: 10px; border-top: 1px solid var(--border); margin-top: 10px; }
+.planning-browser-footer > p { margin: 0 0 8px; font-size: 11px; color: var(--text-secondary); }
+.planning-browser-pagination { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+.planning-browser-pagination > span { white-space: nowrap; font-size: 10px; color: var(--text-secondary); }
+.planning-browser-all { margin-top: 5px; }
+.planning-browser-empty { padding: 18px 10px; color: var(--text-secondary); font-size: 12px; line-height: 1.5; }
+.planning-browser-empty .btn { width: 100%; margin-top: 8px; }
+.planning-browser :is(button, input, select, summary):focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+@keyframes planning-actions-enter { from { opacity: 0; transform: translateY(3px); } to { opacity: 1; transform: translateY(0); } }
+@media (max-width: 768px) {
+  #panel-planning .map-fab.planning-browser.planning-zones-fab { max-height: min(78%, 640px) !important; overflow: hidden !important; z-index: 1110 !important; }
+  #panel-planning .map-fab.planning-browser:has(.planning-browser-toolbar) { height: min(78%, 640px); }
+  #panel-planning[data-mobile-panel="zones"] .map-fab.planning-browser { display: flex; }
+  .planning-browser-toolbar { padding-top: 9px; }
+  .planning-browser-results { flex: 1; }
+  .planning-browser .btn, .planning-browser-tabs button { min-height: 42px; }
+  .planning-browser-card-summary { padding: 11px; }
+}
+@media (prefers-reduced-motion: reduce) { .planning-browser-card, .planning-browser-card-actions { animation: none; transition: none; } }

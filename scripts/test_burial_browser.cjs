@@ -1,0 +1,87 @@
+const {spawn}=require('node:child_process');
+const fs=require('node:fs'),path=require('node:path'),http=require('node:http'),assert=require('node:assert/strict');
+const root=path.resolve(__dirname,'..'),output=path.join(root,'.tmp/burial-browser-review');
+fs.mkdirSync(output,{recursive:true});
+const delay=ms=>new Promise(r=>setTimeout(r,ms));
+let api,chrome,server,socket; const errors=[];
+(async()=>{try{
+ api=spawn(path.join(root,'.tmp/burial-workflow-python/python.exe'),['-u',path.join(__dirname,'burial_browser_server.py')],{cwd:root,windowsHide:true});
+ let log='',fixture;
+ api.stdout.on('data',b=>{log+=b;for(const line of log.split(/\r?\n/)){try{const data=JSON.parse(line);if(data.ready)fixture=data;}catch{}}});
+ api.stderr.on('data',b=>{log+=b;});
+ for(let i=0;i<200&&!fixture;i++)await delay(100);
+ assert.ok(fixture,'Fixture failed: '+log.replace(/"(?:token|mayor_token)":\s*"[^"]+"/g,'"token":"redacted"'));
+ const dist=path.join(root,'frontend/dist');
+ server=http.createServer((req,res)=>{
+  if(req.url.startsWith('/api/')){const proxy=http.request({hostname:'127.0.0.1',port:8018,path:req.url,method:req.method,headers:{...req.headers,host:'127.0.0.1:8018'}},up=>{res.writeHead(up.statusCode,up.headers);up.pipe(res);});req.pipe(proxy);proxy.on('error',()=>{if(!res.headersSent)res.writeHead(502);res.end();});return;}
+  let file=path.resolve(dist,'.'+new URL(req.url,'http://localhost').pathname);
+  if(!file.startsWith(dist+path.sep)||!fs.existsSync(file)||fs.statSync(file).isDirectory())file=path.join(dist,'index.html');
+  res.setHeader('Content-Type',({'.js':'text/javascript','.css':'text/css','.html':'text/html','.svg':'image/svg+xml','.png':'image/png'})[path.extname(file)]||'application/octet-stream');fs.createReadStream(file).pipe(res);
+ });await new Promise(r=>server.listen(5181,'127.0.0.1',r));
+ chrome=spawn('C:/Program Files/Google/Chrome/Application/chrome.exe',['--headless','--disable-gpu','--no-first-run','--no-default-browser-check','--remote-debugging-port=9348',`--user-data-dir=${fs.mkdtempSync(path.join(output,'chrome-'))}`,'about:blank'],{windowsHide:true,stdio:'ignore'});
+ let tabs;for(let i=0;i<100;i++){try{tabs=await(await fetch('http://127.0.0.1:9348/json')).json();break;}catch{await delay(100);}}
+ assert.ok(tabs,'Chrome unavailable');socket=new WebSocket(tabs.find(t=>t.type==='page').webSocketDebuggerUrl);
+ await new Promise(r=>socket.addEventListener('open',r,{once:true}));let id=0;const pending=new Map();
+ socket.onmessage=e=>{const m=JSON.parse(e.data);if(m.id){const p=pending.get(m.id);pending.delete(m.id);m.error?p.reject(m.error):p.resolve(m.result);}else if(m.method==='Runtime.exceptionThrown')errors.push(m.params.exceptionDetails.exception?.description||m.params.exceptionDetails.text);};
+ const send=(method,params={})=>new Promise((resolve,reject)=>{pending.set(++id,{resolve,reject});socket.send(JSON.stringify({id,method,params}));});
+ const evaluate=async expression=>{const r=await send('Runtime.evaluate',{expression,returnByValue:true,awaitPromise:true});if(r.exceptionDetails)throw Error(r.exceptionDetails.exception?.description||r.exceptionDetails.text);return r.result.value;};
+ const wait=async expression=>{for(let i=0;i<180;i++){if(await evaluate(expression))return;await delay(100);}throw Error('Timeout: '+expression+'\n'+await evaluate('document.body.innerText.slice(0,1500)')+'\n'+errors.join('\n'));};
+ const click=async(selector,text)=>{assert.ok(await evaluate(`(()=>{const n=[...document.querySelectorAll(${JSON.stringify(selector)})].find(e=>e.textContent.includes(${JSON.stringify(text)})&&e.getBoundingClientRect().height);if(!n)return false;n.click();return true;})()`),'Missing '+text);};
+ const fill=async(selector,value)=>evaluate(`(()=>{const n=document.querySelector(${JSON.stringify(selector)});const proto=n.tagName==='TEXTAREA'?HTMLTextAreaElement.prototype:HTMLInputElement.prototype;Object.getOwnPropertyDescriptor(proto,'value').set.call(n,${JSON.stringify(value)});n.dispatchEvent(new Event('input',{bubbles:true}));n.dispatchEvent(new Event('change',{bubbles:true}));})()`);
+ const snapshot=async name=>fs.writeFileSync(path.join(output,name+'.png'),Buffer.from((await send('Page.captureScreenshot',{format:'png'})).data,'base64'));
+ await send('Page.enable');await send('Runtime.enable');await send('Network.enable');
+ await send('Network.setBlockedURLs',{urls:['*fonts.googleapis.com*','*fonts.gstatic.com*','*cdn.jsdelivr.net*','*tile.openstreetmap.org*','*basemaps.cartocdn.com*']});
+ await send('Emulation.setDeviceMetricsOverride',{width:1440,height:1000,deviceScaleFactor:1,mobile:false});
+ await send('Page.addScriptToEvaluateOnNewDocument',{source:`if(!localStorage.getItem('burialReview')){localStorage.setItem('authToken',${JSON.stringify(fixture.token)});localStorage.setItem('burialReview','1');}`});
+ await send('Page.navigate',{url:'http://127.0.0.1:5181/admin'});
+ await wait("!!document.querySelector('.staff-sidebar')");
+ await click('.staff-sidebar button','Maintenance Requests');await delay(500);
+ assert.ok(await evaluate("!!document.querySelector('#panel-maintenance.active .maintenance-page')"),'Staff maintenance sidebar redirected away from its panel');
+ await snapshot('staff-maintenance');
+ await click('.staff-sidebar button','Admin Dashboard');
+ await click('.maintenance-notification-button','Maintenance');await delay(500);
+ assert.ok(await evaluate("!!document.querySelector('#panel-maintenance.active .maintenance-page')"),'Staff maintenance header button redirected away from its panel');
+ await click('.staff-sidebar button','Settings');
+ await wait("!!document.querySelector('#settings-profile')");
+ await click('.user-settings button','Edit Profile');
+ await fill('#profile-first_name','Staff Settings');await fill('#profile-last_name','Reviewer');
+ await fill('#profile-email','staff-settings@example.com');await fill('#profile-contact_number','09123456789');
+ await click('.user-settings button','Save Profile');
+ await wait("document.querySelector('.user-settings')?.textContent.includes('Profile updated.')");
+ await evaluate("document.querySelector('input[name=settings-theme][value=dark]').click()");
+ await wait("document.documentElement.dataset.theme==='dark' && !document.querySelector('#settings-email').disabled");
+ await evaluate("document.querySelector('#settings-email').click()");
+ await wait("document.querySelector('#settings-email').getAttribute('aria-checked')==='false' && !document.querySelector('#settings-email').disabled");
+ await evaluate("document.querySelectorAll('input[name=settings-text-size]')[2].click()");
+ await wait("document.querySelector('#screen-app').dataset.textSize==='large' && !document.querySelector('#settings-email').disabled");
+ await evaluate("document.querySelector('#settings-contrast').click()");
+ await wait("document.querySelector('#screen-app').dataset.contrast==='high' && !document.querySelector('#settings-email').disabled");
+ await snapshot('staff-settings-desktop');
+ await send('Page.reload');await wait("!!document.querySelector('.staff-sidebar')");await click('.staff-sidebar button','Settings');await wait("!!document.querySelector('#settings-profile')");
+ assert.ok(await evaluate("document.querySelector('.user-settings').textContent.includes('Staff Settings Reviewer') && document.documentElement.dataset.theme==='dark' && document.querySelector('#settings-email').getAttribute('aria-checked')==='false'"),'Staff settings did not persist');
+ assert.ok(await evaluate("document.querySelector('#screen-app').dataset.textSize==='large' && document.querySelector('#screen-app').dataset.contrast==='high'"),'Staff accessibility preferences did not persist');
+ for(const width of [768,390,320]){
+  await send('Emulation.setDeviceMetricsOverride',{width,height:844,deviceScaleFactor:1,mobile:true});await delay(200);
+  assert.ok(await evaluate("document.querySelector('.user-settings').scrollWidth <= document.querySelector('.user-settings').clientWidth+2"),'Settings overflow at '+width);
+  await snapshot('staff-settings-'+width);
+ }
+ await click('.user-settings button','Change Password');await wait("!!document.querySelector('#security-current_password')");await delay(400);await snapshot('staff-settings-password-mobile');
+ await click('.settings-password-dialog button','Cancel');
+ await send('Emulation.setDeviceMetricsOverride',{width:1440,height:1000,deviceScaleFactor:1,mobile:false});
+ await click('.staff-sidebar button','Burial Confirmation');
+ await wait("document.querySelector('.burial-records')?.textContent.includes('Fictional Burial Record')");await snapshot('staff-awaiting-burial');
+ await click('.burial-records td button','Confirm burial');await wait("document.querySelector('.br-dialog')?.open");await fill('.br-dialog input[type=date]',fixture.actual_date);await snapshot('confirm-dialog');
+ await click('.br-dialog button[type=submit]','Confirm burial');await wait("document.querySelector('.br-success')?.textContent.includes('Burial confirmed')");
+ await click('.br-tabs button','Burial confirmed');await wait("document.querySelector('.br-table-wrap')?.textContent.includes('Fictional Burial Record')");
+ await click('.br-tabs button','Needs verification');await click('.br-table-wrap button','Verify occupancy');
+ await wait("document.querySelector('.br-dialog')?.open");await evaluate("document.querySelector('.br-dialog input[type=checkbox]').click()");await fill('.br-dialog textarea','Checked historical register. Actual interment date is illegible.');
+ await click('.br-dialog button[type=submit]','Save verification');await wait("document.querySelector('.br-success')?.textContent.includes('No applicant notification')");
+ await click('.br-tabs button','Burial confirmed');await snapshot('staff-confirmed-and-historical');
+ await send('Emulation.setDeviceMetricsOverride',{width:390,height:844,deviceScaleFactor:1,mobile:true});await snapshot('staff-mobile');
+ assert.equal(await evaluate('document.documentElement.scrollWidth <= window.innerWidth+2'),true,'Page-level mobile overflow');
+ await send('Emulation.setDeviceMetricsOverride',{width:1440,height:1000,deviceScaleFactor:1,mobile:false});
+ await evaluate(`localStorage.setItem('authToken',${JSON.stringify(fixture.mayor_token)})`);await send('Page.reload');
+ await wait("!!document.querySelector('.mayor-sidebar:not(.staff-sidebar)')");await wait("document.body.textContent.includes('Confirmed Occupied Slots')");await delay(1500);await snapshot('mayor-dashboard');
+ assert.equal(errors.length,0,errors.join('\n'));console.log('PASS: staff settings persistence/responsive layout/password dialog, staff maintenance sidebar/header navigation, staff confirmation, historical unknown date, desktop/mobile, Mayor dashboard; no runtime exceptions.');
+}catch(e){console.error(e);process.exitCode=1;}finally{socket?.close();chrome?.kill();api?.kill();server?.close();}})();
+

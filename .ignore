@@ -1,0 +1,11 @@
+# Keep ordinary source searches focused even when this folder is outside Git.
+/.tmp/
+/.venv-tests/
+/backend/venv/
+/frontend/node_modules/
+/frontend/dist/
+/backend/staticfiles/
+/backend/media/
+/data-backup/
+**/__pycache__/
+**/.pytest_cache/

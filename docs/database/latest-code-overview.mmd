@@ -1,0 +1,110 @@
+erDiagram
+    direction LR
+    api_burialapplication {
+        integer id PK
+        integer submitted_by_id FK
+        integer reviewed_by_id FK
+        bigint assigned_plot_id FK, UK
+    }
+    api_burialdocument {
+        bigint id PK
+        integer application_id FK
+        integer uploaded_by_id FK
+        integer verified_by_id FK
+    }
+    api_burialplot {
+        bigint id PK
+        integer assigned_to_id FK, UK
+        integer occupied_by_application_id FK, UK
+        bigint cemetery_id FK
+        bigint section_record_id FK
+    }
+    api_burialrecord {
+        bigint id PK
+        integer application_id FK, UK
+        character_varying_50_ niche_id FK, UK
+        bigint plot_id FK, UK
+        integer verified_by_id FK
+    }
+    api_burialverificationevent {
+        bigint id PK
+        integer actor_id FK
+        bigint record_id FK
+    }
+    api_cemetery {
+        bigint id PK
+    }
+    api_cemeterypathway {
+        bigint id PK
+        bigint cemetery_id FK
+    }
+    api_cemeterysection {
+        bigint id PK
+        bigint cemetery_id FK
+    }
+    api_citizenrequest {
+        bigint id PK
+        integer application_id FK
+        integer responded_by_id FK
+        integer submitted_by_id FK
+    }
+    api_columbariumslot {
+        character_varying_50_ id PK
+    }
+    api_deathcertificatereview {
+        bigint id PK
+        bigint document_id FK, UK
+        integer verified_by_id FK
+    }
+    api_familycompositionmember {
+        bigint id PK
+        integer application_id FK
+    }
+    api_interviewschedule {
+        bigint id PK
+        integer application_id FK, UK
+        integer created_by_id FK
+    }
+    api_maintenancereport {
+        bigint id PK
+        character_varying_50_ niche_id FK
+        integer reported_by_id FK
+        bigint section_record_id FK
+    }
+    api_userprofile {
+        bigint id PK
+        integer user_id FK, UK
+    }
+    auth_user {
+        integer id PK
+    }
+    auth_user |o..o{ api_burialapplication : "submitted_by_id"
+    auth_user |o..o{ api_burialapplication : "reviewed_by_id"
+    api_burialplot |o..o| api_burialapplication : "assigned_plot_id"
+    api_burialapplication ||..o{ api_burialdocument : "application_id"
+    auth_user |o..o{ api_burialdocument : "uploaded_by_id"
+    auth_user |o..o{ api_burialdocument : "verified_by_id"
+    api_burialapplication |o..o| api_burialplot : "assigned_to_id"
+    api_burialapplication |o..o| api_burialplot : "occupied_by_application_id"
+    api_cemetery |o..o{ api_burialplot : "cemetery_id"
+    api_cemeterysection |o..o{ api_burialplot : "section_record_id"
+    api_burialapplication |o..o| api_burialrecord : "application_id"
+    api_columbariumslot |o..o| api_burialrecord : "niche_id"
+    api_burialplot |o..o| api_burialrecord : "plot_id"
+    auth_user |o..o{ api_burialrecord : "verified_by_id"
+    auth_user ||..o{ api_burialverificationevent : "actor_id"
+    api_burialrecord ||..o{ api_burialverificationevent : "record_id"
+    api_cemetery ||..o{ api_cemeterypathway : "cemetery_id"
+    api_cemetery |o..o{ api_cemeterysection : "cemetery_id"
+    api_burialapplication |o..o{ api_citizenrequest : "application_id"
+    auth_user |o..o{ api_citizenrequest : "responded_by_id"
+    auth_user ||..o{ api_citizenrequest : "submitted_by_id"
+    api_burialdocument ||..o| api_deathcertificatereview : "document_id"
+    auth_user |o..o{ api_deathcertificatereview : "verified_by_id"
+    api_burialapplication ||..o{ api_familycompositionmember : "application_id"
+    api_burialapplication ||..o| api_interviewschedule : "application_id"
+    auth_user |o..o{ api_interviewschedule : "created_by_id"
+    api_columbariumslot |o..o{ api_maintenancereport : "niche_id"
+    auth_user ||..o{ api_maintenancereport : "reported_by_id"
+    api_cemeterysection |o..o{ api_maintenancereport : "section_record_id"
+    auth_user ||..o| api_userprofile : "user_id"

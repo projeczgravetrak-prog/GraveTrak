@@ -1,0 +1,15 @@
+[run]
+source =
+    api
+    gravetrak_backend
+omit =
+    */test*.py
+    */migrations/*
+    */pytest_settings.py
+
+[report]
+show_missing = True
+skip_covered = True
+
+[html]
+title = GraveTrak backend test coverage

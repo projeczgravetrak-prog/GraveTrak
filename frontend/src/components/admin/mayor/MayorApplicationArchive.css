@@ -1,0 +1,17 @@
+.mayor-record-archive { color: var(--text-primary); min-width: 0; }
+.mayor-record-archive > header,.mayor-record-archive > footer { display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:14px;margin:16px 0; }
+.mayor-record-archive h2 { font-size:18px;margin:0 0 8px; }.mayor-record-archive p { font-size:12px;line-height:1.6;color:var(--text-secondary);margin:6px 0;overflow-wrap:anywhere; }
+.mayor-archive-filters { display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:12px;margin:20px 0; }
+.mayor-archive-filters label { display:grid;gap:7px;min-width:0;font-size:12px;color:var(--text-secondary); }
+.mayor-archive-filters :is(input,select) { box-sizing:border-box;width:100%;min-width:0;min-height:44px;padding:10px 12px;border:1px solid var(--border);border-radius:9px;background:var(--bg-card);color:var(--text-primary);font:inherit; }
+.mayor-archive-card { display:grid;grid-template-columns:minmax(0,1fr) auto;gap:14px;align-items:start;border:1px solid var(--border);border-radius:12px;padding:18px;margin-bottom:12px;background:var(--bg-card); }
+.mayor-archive-card h3 { margin:7px 0;font-size:14px;overflow-wrap:anywhere; }.mayor-archive-card small,.mayor-archive-kind { color:var(--text-muted);font-size:11px;line-height:1.6; }
+.mayor-archive-card details { grid-column:1/-1;min-width:0;font-size:12px; }.mayor-archive-card summary,.mayor-archive-legacy summary { cursor:pointer;line-height:1.6; }
+.mayor-archive-card dl { display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px; }.mayor-archive-card dt { color:var(--text-muted); }.mayor-archive-card dd { margin:5px 0;overflow-wrap:anywhere; }
+.mayor-record-archive .btn { min-height:44px;white-space:normal; }.mayor-record-archive nav { display:flex;gap:8px; }.mayor-archive-error { color:var(--red)!important; }.mayor-archive-empty { padding:24px;border:1px solid var(--border);border-radius:10px; }
+.mayor-archive-legacy { padding:16px;margin-top:24px;border:1px solid var(--border);border-radius:10px;font-size:12px; }
+#panel-approvals .transfer-record-view { display:flex;flex-wrap:wrap;gap:8px;margin:12px 0 20px; }
+#panel-approvals .transfer-record-view .btn { min-height:44px; }
+#panel-archive .office-archive-tabs { display:flex;flex-wrap:wrap;gap:12px;margin-bottom:16px;border-bottom:1px solid var(--border);padding-bottom:12px; }
+#panel-archive .office-archive-tabs .btn { min-height:44px;white-space:normal; }
+@media(max-width:600px) { .mayor-archive-filters { grid-template-columns:1fr; }.mayor-archive-card { padding:14px; }.mayor-archive-card dl { grid-template-columns:1fr; }.mayor-record-archive > footer { justify-content:center; } }

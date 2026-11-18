@@ -1,0 +1,55 @@
+[data-theme='light'] #panel-admin-map #admin-map .leaflet-tile { filter: none; }
+#panel-admin-map {
+  --map-controls-surface: var(--bg-card); --map-controls-muted: var(--text-secondary);
+  --map-controls-text: var(--text-primary); --map-controls-border: var(--border);
+  --map-controls-accent: var(--accent); --map-controls-shadow: 0 6px 20px #142b451a;
+}
+/* This toolbar deliberately has no legacy .map-fab positioning. */
+#panel-admin-map .staff-map-view-controls { position: absolute; top: 16px; right: 16px; z-index: 1140; display: grid; grid-template-columns: minmax(0, 1fr) repeat(3, 44px); gap: 3px; width: 326px; max-width: calc(100% - 32px); box-sizing: border-box; padding: 3px; border: 1px solid var(--border); border-radius: 14px; background: var(--bg-card); box-shadow: var(--map-controls-shadow); }
+#panel-admin-map :is(.staff-map-view-controls, .staff-cemetery-options, .staff-map-panels)[hidden] { display: none !important; }
+#panel-admin-map .staff-cemetery-selector { min-width: 0; }
+#panel-admin-map :is(.staff-cemetery-trigger, .staff-map-icon-button) { display: flex; align-items: center; justify-content: center; gap: 7px; min-width: 0; width: 100%; min-height: 44px; padding: 0 7px; border: 0; border-radius: 10px; background: transparent; color: var(--text-primary); font: inherit; font-size: 12px; font-weight: 650; cursor: pointer; }
+#panel-admin-map .staff-cemetery-trigger > span { flex: 1; text-align: left; white-space: nowrap; }
+#panel-admin-map .staff-cemetery-trigger svg { flex-shrink: 0; }
+#panel-admin-map :is(.staff-cemetery-trigger, .staff-map-icon-button):hover, #panel-admin-map .staff-cemetery-trigger[aria-expanded='true'] { background: var(--bg-surface); color: var(--accent); }
+#panel-admin-map .staff-map-view-controls button:focus-visible { outline: 2px solid var(--accent); outline-offset: -3px; }
+#panel-admin-map .staff-cemetery-options { position: absolute; top: calc(100% + 10px); right: 0; width: 280px; max-width: calc(100vw - 24px); box-sizing: border-box; padding: 12px; border: 1px solid var(--border); border-radius: 14px; background: var(--bg-card); box-shadow: var(--map-controls-shadow); }
+#panel-admin-map .staff-cemetery-options > p { margin: 0 0 10px; font-size: 11px; color: var(--text-secondary); }
+#panel-admin-map .staff-cemetery-previews { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+#panel-admin-map .staff-cemetery-preview { position: relative; isolation: isolate; overflow: hidden; height: 104px; min-width: 0; padding: 0; border: 2px solid transparent; border-radius: 10px; background: #faf9f3; cursor: pointer; }
+#panel-admin-map .staff-cemetery-preview[aria-pressed='true'], #panel-admin-map .staff-cemetery-preview:hover { border-color: var(--accent); }
+#panel-admin-map .staff-cemetery-picture { position: absolute; inset: 0 0 24px; pointer-events: none; }
+#panel-admin-map .staff-cemetery-picture .cemetery-layout-preview { width: 100%; height: 100%; aspect-ratio: auto; }
+#panel-admin-map .staff-cemetery-caption { position: absolute; bottom: 0; left: 0; right: 0; padding: 6px 2px; background: #183247; color: #fff; font-size: 11px; font-weight: 650; }
+#panel-admin-map .staff-cemetery-check { position: absolute; top: 5px; right: 5px; display: grid; place-items: center; width: 18px; height: 18px; border-radius: 50%; border: 1px solid #fff; background: var(--accent); color: #fff; font-size: 12px; }
+#panel-admin-map .staff-map-view-controls .leaflet-basemap-control { position: static !important; inset: auto !important; width: 44px; max-width: none; margin: 0; transform: none; }
+#panel-admin-map .staff-map-view-controls .leaflet-basemap-toggle { width: 44px; height: 44px; border-radius: 9px; }
+#panel-admin-map .staff-map-view-controls .leaflet-basemap-toggle .leaflet-basemap-caption { bottom: 4px; left: 1px; right: 1px; font-size: 8px; }
+#panel-admin-map .staff-map-view-controls :is(.leaflet-basemap-popover, .leaflet-basemap-status:not([hidden])) { top: calc(100% + 10px); bottom: auto; left: auto; right: 0; width: 220px; }
+/* Filters and legend share a constrained column, so expansion cannot overlap. */
+#panel-admin-map.panel .staff-map-panels { position: absolute; inset: 16px; z-index: 1020; display: grid; grid-template-columns: 320px minmax(0, 1fr) 326px; grid-template-rows: minmax(0, 1fr); gap: 12px; pointer-events: none; }
+#panel-admin-map.panel .staff-map-left-stack { grid-column: 1; grid-row: 1; width: 100%; min-height: 0; display: flex; flex-direction: column; gap: 12px; pointer-events: none; }
+#panel-admin-map.panel .staff-map-left-stack > * { pointer-events: auto; min-height: 0; box-sizing: border-box; }
+#panel-admin-map.panel .staff-map-left-stack .staff-map-toolbar { position: static !important; inset: auto !important; flex: 0 1 auto; width: 100%; max-width: none; max-height: calc(100% - 84px); overflow-y: auto; padding: 14px !important; border-radius: 14px !important; background: var(--bg-card) !important; box-shadow: var(--map-controls-shadow) !important; gap: 10px; }
+#panel-admin-map .staff-map-filter-heading-actions { display: flex; align-items: center; gap: 6px; }
+#panel-admin-map .staff-map-filter-toggle { display: grid; place-items: center; width: 32px; height: 32px; border: 1px solid var(--border); border-radius: 8px; background: var(--bg-surface); color: var(--text-primary); font-size: 18px; cursor: pointer; }
+#panel-admin-map .staff-map-active-filter-note { margin: 0; font-size: 11px; color: var(--text-secondary); overflow-wrap: anywhere; }
+#panel-admin-map.panel .staff-map-left-stack .staff-map-legend { position: static !important; inset: auto !important; flex: 0 1 auto; margin-top: auto; width: 100%; max-height: 42%; overflow-y: auto; padding: 12px 14px !important; border-radius: 14px !important; background: var(--bg-card) !important; box-shadow: var(--map-controls-shadow) !important; }
+/* Record details align with the view toolbar, with a 12px gap underneath it. */
+#panel-admin-map.panel .staff-map-right-stack { grid-column: 3; grid-row: 1; margin-top: 64px; width: 100%; min-height: 0; display: flex; flex-direction: column; pointer-events: none; }
+#panel-admin-map.panel .staff-map-right-stack .staff-map-details { position: static; inset: auto; flex: 0 1 auto; width: 100%; max-width: none; max-height: 100%; min-height: 0; box-sizing: border-box; pointer-events: auto; }
+#panel-admin-map .staff-map-right-stack .staff-map-details header { flex-shrink: 0; }
+#panel-admin-map .staff-map-right-stack .staff-map-details-body { min-height: 0; }
+body:has(#screen-app.active #panel-admin-map.active .staff-map-details) .pwa-install-banner { display: none !important; }
+@media (max-width: 1100px) {
+  #panel-admin-map.panel .staff-map-panels { top: 80px; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  #panel-admin-map.panel .staff-map-left-stack { width: min(320px, 100%); }
+  #panel-admin-map.panel .staff-map-right-stack { grid-column: 2; margin-top: 0; width: min(326px, 100%); justify-self: end; }
+}
+@media (max-width: 700px) {
+  #panel-admin-map .staff-map-view-controls { top: 12px; right: 12px; max-width: calc(100% - 24px); }
+  #panel-admin-map.panel .staff-map-panels { inset: 80px 12px 12px; display: flex; flex-direction: column; }
+  #panel-admin-map.panel .staff-map-left-stack { flex: 1 1 auto; width: 100%; }
+  #panel-admin-map.panel .staff-map-panels.has-details .staff-map-left-stack { order: 0; flex: 0 1 38%; max-height: 38%; }
+  #panel-admin-map.panel .staff-map-right-stack { order: 1; flex: 1 1 0; width: 100%; }
+}

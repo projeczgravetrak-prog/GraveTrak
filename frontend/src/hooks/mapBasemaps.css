@@ -1,0 +1,92 @@
+.leaflet-container .leaflet-basemap-control {
+  position: absolute;
+  top: 16px;
+  left: 50%;
+  transform: translateX(-50%);
+  float: none;
+  margin: 0;
+  z-index: 1002;
+  max-width: calc(100% - 32px);
+  color: var(--text-primary, #172033);
+}
+
+.leaflet-basemap-choices {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  padding: 4px;
+  border: 1px solid var(--border, #dbe4ee);
+  border-radius: 14px;
+  background: var(--bg-card, #fff);
+  box-shadow: 0 4px 14px rgba(15, 23, 42, .16);
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+}
+
+.leaflet-basemap-button {
+  min-height: 38px;
+  padding: 7px 14px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--text-secondary, #526174);
+  cursor: pointer;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: .01em;
+  transition: background .16s ease, color .16s ease, box-shadow .16s ease, transform .16s ease;
+}
+
+.leaflet-basemap-button:hover:not([aria-pressed="true"]) { background: color-mix(in srgb, var(--accent, #1687c9) 9%, transparent); color: var(--text-primary, #172033); }
+.leaflet-basemap-button[aria-pressed="true"] { background: var(--accent, #1687c9); color: #fff; box-shadow: 0 2px 6px rgba(22, 135, 201, .28); }
+.leaflet-basemap-button:active { transform: scale(.97); }
+.leaflet-basemap-button:focus-visible { outline: 2px solid var(--accent, #1687c9); outline-offset: 2px; }
+.leaflet-basemap-status { margin-top: 4px; padding: 6px 10px; border-radius: 8px; background: var(--bg-surface, #fff); font-size: 11px; }
+.leaflet-basemap-status[hidden] { display: none; }
+
+/* Image tiles retain real buttons for keyboard and screen-reader access. */
+.leaflet-basemap-control.is-preview .leaflet-basemap-heading { margin: 0 0 8px; color: var(--map-controls-muted, #536b7c); font-size: 10px; font-weight: 600; }
+.leaflet-basemap-control.is-preview .leaflet-basemap-choices { gap: 10px; padding: 0; border: 0; border-radius: 0; background: transparent; box-shadow: none; backdrop-filter: none; }
+.leaflet-basemap-control.is-preview .leaflet-basemap-button { position: relative; flex: 1; min-width: 0; height: 74px; padding: 0; overflow: hidden; isolation: isolate; border: 2px solid transparent; border-radius: 11px; background: #bbd8df; color: #fff; box-shadow: none; }
+.leaflet-basemap-control.is-preview .leaflet-basemap-button.basemap-satellite { background: #3f5940; }
+.leaflet-basemap-control.is-preview .leaflet-basemap-preview { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; filter: none; pointer-events: none; }
+.leaflet-basemap-control.is-preview .leaflet-basemap-preview[hidden] { display: none; }
+.leaflet-basemap-control.is-preview .leaflet-basemap-button::after { content: ''; position: absolute; inset: 0; z-index: 1; background: linear-gradient(transparent 25%, #102a4366 55%, #102a43e6); pointer-events: none; }
+.leaflet-basemap-control.is-preview .leaflet-basemap-caption { position: absolute; bottom: 8px; left: 8px; right: 8px; z-index: 2; text-align: center; color: #fff; font-size: 11px; font-weight: 650; text-shadow: 0 1px 3px #0005; }
+.leaflet-basemap-control.is-preview .leaflet-basemap-selected { position: absolute; top: 5px; right: 5px; z-index: 2; width: 18px; height: 18px; border: 1px solid #fff; border-radius: 50%; display: grid; place-items: center; background: #087bb5; color: #fff; opacity: 0; }
+.leaflet-basemap-control.is-preview .leaflet-basemap-button[aria-pressed='true'] { border-color: var(--map-controls-accent, #087bb5); box-shadow: 0 0 0 1px var(--map-controls-accent, #087bb5); }
+.leaflet-basemap-control.is-preview .leaflet-basemap-button[aria-pressed='true'] .leaflet-basemap-selected { opacity: 1; }
+.leaflet-basemap-control.is-preview .leaflet-basemap-button:hover { border-color: var(--map-controls-accent, #087bb5); color: #fff; }
+.leaflet-basemap-control.is-preview .leaflet-basemap-button:focus-visible { outline: 2px solid var(--map-controls-accent, #087bb5); outline-offset: 3px; }
+.leaflet-basemap-control.is-preview .leaflet-basemap-preview-credits { margin-top: 8px; color: var(--map-controls-muted, #536b7c); font-size: 9px; line-height: 1.4; }
+.leaflet-basemap-preview-credits a { color: inherit; text-decoration: none; }
+.leaflet-basemap-preview-credits a:hover { text-decoration: underline; }
+.leaflet-basemap-control.is-collapsible .leaflet-basemap-toggle { position: relative; display: block; isolation: isolate; overflow: hidden; width: 74px; height: 74px; padding: 0; border: 0; border-radius: 10px; background: #3f6570; cursor: pointer; }
+.leaflet-basemap-control.is-collapsible .leaflet-basemap-toggle::after { content: ''; position: absolute; inset: 0; background: linear-gradient(transparent 30%, #102a43e6); z-index: 1; }
+.leaflet-basemap-control.is-collapsible .leaflet-basemap-popover { position: absolute; bottom: 0; left: calc(100% + 14px); width: 200px; box-sizing: border-box; padding: 12px; border: 1px solid var(--map-controls-border, #dbe4ee); border-radius: 14px; background: var(--map-controls-surface, #fff); box-shadow: var(--map-controls-shadow, 0 4px 20px #14304617); }
+.leaflet-basemap-control.is-collapsible .leaflet-basemap-popover[hidden] { display: none !important; }
+.leaflet-basemap-control.is-collapsible .leaflet-basemap-status:not([hidden]) { position: absolute; left: calc(100% + 14px); bottom: 0; width: 180px; box-sizing: border-box; color: var(--map-controls-text); background: var(--map-controls-surface); border: 1px solid var(--map-controls-border); box-shadow: var(--map-controls-shadow); }
+.leaflet-basemap-control.is-collapsible:has(.leaflet-basemap-popover:not([hidden])) .leaflet-basemap-status { display: none; }
+@media (prefers-reduced-motion: reduce) { .leaflet-basemap-control.is-preview .leaflet-basemap-button { transition: none; } }
+
+/* Preserve natural imagery colors instead of the street-map theme filter. */
+.gravetrak-satellite-tiles .leaflet-tile { filter: none !important; }
+.leaflet-container .leaflet-control-attribution { display: block !important; max-width: min(600px, 85vw); }
+#screen-public .leaflet-basemap-control {
+  top: 126px;
+  right: 70px;
+  left: auto;
+  transform: none;
+}
+
+@media (max-width: 768px) {
+  #screen-public .leaflet-basemap-control {
+    top: calc(var(--map-toolbar-top, 16px) + 112px);
+    right: auto;
+    left: 16px;
+    transform: none;
+  }
+  #panel-planning .leaflet-basemap-control { top: 180px; }
+  .leaflet-basemap-button { min-height: 44px; }
+}

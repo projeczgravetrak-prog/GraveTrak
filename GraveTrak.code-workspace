@@ -1,0 +1,38 @@
+{
+  "folders": [
+    { "path": "." }
+  ],
+  "settings": {
+    "files.exclude": {
+      "**/node_modules": true,
+      "**/venv": true,
+      "**/.venv-tests": true,
+      "**/__pycache__": true,
+      "**/.pytest_cache": true,
+      "**/.tmp": true,
+      "**/dist": true,
+      "**/staticfiles": true,
+      "backend/media": true,
+      "data-backup": true,
+      "archive": true,
+      "docs/testing/20*": true,
+      "PACKAGE_MANIFEST.json": true,
+      "VERIFICATION_REPORT.json": true
+    },
+    "search.exclude": {
+      "**/node_modules/**": true,
+      "**/venv/**": true,
+      "**/.venv-tests/**": true,
+      "**/.tmp/**": true,
+      "**/__pycache__/**": true,
+      "**/dist/**": true,
+      "**/staticfiles/**": true,
+      "backend/media/**": true,
+      "data-backup/**": true,
+      "archive/**": true,
+      "docs/testing/20*/**": true,
+      "PACKAGE_MANIFEST.json": true,
+      "VERIFICATION_REPORT.json": true
+    }
+  }
+}

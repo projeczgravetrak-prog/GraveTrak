@@ -1,0 +1,92 @@
+/* Scoped to the citizen application, including light/dark theme support. */
+.burial-application { max-width: 1040px; margin: 0 auto; min-width: 0; }
+.burial-application .application-card { padding: 0; gap: 28px; border: 0; border-radius: 0; box-shadow: none; background: transparent; }
+.burial-application .application-progress { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; margin: 0; padding: 8px 0 20px; list-style: none; border-bottom: 1px solid var(--border); }
+.burial-application .progress-step { min-width: 0; gap: 10px; }
+.burial-application .step-marker { width: 30px; height: 30px; border-width: 1px; background: var(--bg-surface); font-size: 12px; box-shadow: none; }
+.burial-application .progress-step.active .step-marker { background: var(--accent); border-color: var(--accent); color: #fff; box-shadow: none; }
+.burial-application .progress-step.complete .step-marker { color: var(--accent); border-color: color-mix(in srgb, var(--accent) 30%, var(--border)); background: color-mix(in srgb, var(--accent) 8%, var(--bg-card)); }
+.burial-application .step-label { font-size: 12px; line-height: 1.4; }
+.burial-application .application-step { gap: 24px; }
+.burial-application h2 { margin: 0; font-size: 17px; line-height: 1.4; color: var(--text-primary); }
+.burial-application .application-section-intro > p, .burial-application .application-section-heading p { margin: 6px 0 0; font-size: 13px; line-height: 1.6; color: var(--text-secondary); }
+.burial-application .application-format-note { margin-top: 14px; color: var(--text-secondary); font-size: 12px; line-height: 1.7; }
+.burial-application .application-format-note span { margin: 0 6px; }
+.burial-application .application-requirements { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.burial-application .application-requirement { display: flex; align-items: flex-start; gap: 14px; padding: 20px; border: 1px solid var(--border); border-radius: 12px; background: var(--bg-surface); }
+.burial-application .requirement-number { flex: 0 0 30px; height: 34px; display: grid; place-items: center; border-radius: 8px; background: color-mix(in srgb, var(--accent) 9%, var(--bg-card)); color: var(--accent); font-size: 12px; font-weight: 700; }
+.burial-application .application-requirement h3 { font-size: 13px; color: var(--text-primary); line-height: 1.5; margin: 0; }
+.burial-application .application-requirement p { font-size: 12px; color: var(--text-secondary); line-height: 1.6; margin: 5px 0 0; }
+.burial-application .application-section { padding: 24px; display: flex; flex-direction: column; gap: 20px; min-width: 0; border: 1px solid var(--border); border-radius: 14px; background: var(--bg-surface); }
+.burial-application .application-section-heading { display: flex; align-items: flex-start; gap: 12px; padding-bottom: 16px; border-bottom: 1px solid var(--border); }
+.burial-application .application-section-heading > span { color: var(--accent); font-size: 12px; font-weight: 700; padding-top: 4px; }
+.burial-application .application-section-heading small { display: inline-block; margin-left: 6px; font-size: 11px; font-weight: 500; color: var(--text-muted); }
+.burial-application .application-required-note { margin: 0; color: var(--text-secondary); font-size: 12px; line-height: 1.5; }
+.burial-application .application-field-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; }
+.burial-application .field { min-width: 0; margin: 0; }
+.burial-application .field-label { display: block; font-size: 12px; font-weight: 600; color: var(--text-primary); margin-bottom: 8px; text-transform: none; letter-spacing: 0; }
+.burial-application .field-input { min-height: 46px; width: 100%; box-sizing: border-box; padding: 11px 13px; font-size: 14px; border: 1px solid var(--border); border-radius: 9px; background: var(--bg-card); color: var(--text-primary); box-shadow: none; }
+.burial-application .field-input::placeholder { color: var(--text-muted); }
+.burial-application .field-input:focus { border-color: var(--accent); outline: 2px solid color-mix(in srgb, var(--accent) 20%, transparent); outline-offset: 1px; }
+.burial-application .field-input[aria-invalid="true"] { border-color: var(--red, #dc2626); }
+.burial-application .field > small { display: block; margin-top: 6px; font-size: 11px; line-height: 1.5; }
+.burial-application .application-add-family { align-self: flex-start; }
+.burial-application .application-family-empty { margin: 0; padding: 16px; border-radius: 9px; background: var(--bg-card); color: var(--text-secondary); font-size: 12px; line-height: 1.6; }
+.burial-application .application-family-member { padding: 18px; border: 1px solid var(--border); border-radius: 10px; background: var(--bg-card); }
+.burial-application .application-actions { border-top: 1px solid var(--border); padding-top: 20px; justify-content: space-between; align-items: center; gap: 12px; }
+.burial-application .application-actions > p { font-size: 12px; line-height: 1.5; color: var(--text-secondary); margin: 0; }
+.burial-application .btn { min-height: 44px; border-radius: 9px; font-size: 13px; justify-content: center; gap: 8px; white-space: normal; }
+.burial-application .btn-primary { box-shadow: none; padding-inline: 22px; }
+.burial-application .btn-ghost { border: 1px solid var(--border); background: var(--bg-card); color: var(--text-secondary); }
+.burial-application :is(button, input[type="file"]):focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
+.burial-application .application-upload-progress { margin-top: 18px; color: var(--accent); font-size: 12px; font-weight: 600; }
+.burial-application progress { width: 100%; height: 6px; margin-top: 10px; border: 0; border-radius: 6px; overflow: hidden; accent-color: var(--accent); background: var(--bg-surface); }
+.burial-application progress::-webkit-progress-bar { background: var(--bg-surface); }
+.burial-application progress::-webkit-progress-value { background: var(--accent); }
+.burial-application .uploads-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+.burial-application .upload-card { min-width: 0; padding: 20px; background: var(--bg-surface); border: 1px solid var(--border); border-radius: 12px; align-items: stretch; text-align: left; cursor: default; overflow: visible; gap: 10px; }
+.burial-application .upload-card.has-file { border-color: color-mix(in srgb, var(--accent) 45%, var(--border)); }
+.burial-application .upload-card:hover { background: var(--bg-surface); border-style: solid; }
+.burial-application .upload-state { align-self: flex-start; padding: 4px 8px; border-radius: 5px; background: var(--bg-card); color: var(--text-secondary); font-size: 10px; font-weight: 600; }
+.burial-application .has-file .upload-state { color: var(--accent); background: color-mix(in srgb, var(--accent) 8%, var(--bg-card)); }
+.burial-application .upload-label { font-size: 13px; line-height: 1.5; cursor: pointer; }
+.burial-application .upload-hint { font-size: 12px; line-height: 1.6; margin: 0 0 6px; color: var(--text-secondary); }
+.burial-application .upload-card input[type="file"] { display: block; margin-top: auto; width: 100%; min-width: 0; min-height: 44px; font-size: 11px; color: var(--text-secondary); border-radius: 6px; }
+.burial-application input[type="file"]::file-selector-button { min-height: 40px; padding: 8px 12px; margin-right: 10px; border: 1px solid var(--border); border-radius: 7px; background: var(--bg-card); color: var(--text-primary); font: inherit; font-weight: 600; cursor: pointer; }
+.burial-application .upload-file-name { max-height: none; overflow: visible; word-break: normal; overflow-wrap: anywhere; font-size: 12px; padding: 0; background: transparent; color: var(--text-primary); line-height: 1.5; }
+.burial-application .upload-file-name span { color: var(--text-muted); font-weight: 400; }
+.burial-application .application-note { border-color: var(--border); background: var(--bg-surface); }
+.burial-application .application-error, .burial-application .application-success { color: var(--text-primary); animation: none; line-height: 1.6; }
+.burial-application .application-error::before { content: '!'; color: var(--red, #dc2626); }
+.burial-application .application-success::before { content: '✓'; color: var(--accent); }
+.burial-application .confirm-submission-modal { width: min(540px, calc(100vw - 32px)); max-height: calc(100dvh - 32px); overflow-y: auto; background: var(--bg-card); border-radius: 16px; }
+.burial-application .application-review-intro { margin: 0 0 20px; font-size: 13px; color: var(--text-secondary); line-height: 1.7; }
+.burial-application .application-review-summary { margin: 0 0 24px; }
+.burial-application .application-review-summary > div { display: grid; grid-template-columns: 110px minmax(0, 1fr); gap: 16px; padding: 12px 0; border-bottom: 1px solid var(--border); font-size: 13px; line-height: 1.5; }
+.burial-application .application-review-summary dt { color: var(--text-muted); }
+.burial-application .application-review-summary dd { margin: 0; color: var(--text-primary); overflow-wrap: anywhere; font-weight: 600; }
+/* Retain the original compact, unboxed layout for the fill-up step. */
+.burial-application .application-details-step { gap: 20px; }
+.burial-application .application-details-heading { font-size: 15px; font-weight: 800; padding-bottom: 8px; margin: 22px 0 14px; border-bottom: 1px solid var(--border); }
+.burial-application .application-details-heading:first-child { margin-top: 0; }
+.burial-application .application-details-step .application-field-grid { grid-template-columns: repeat(auto-fit, minmax(min(200px, 100%), 1fr)); gap: 12px; }
+.burial-application .application-details-step .application-family-member .application-field-grid { grid-template-columns: repeat(auto-fit, minmax(min(155px, 100%), 1fr)); gap: 10px; }
+.burial-application .application-family-heading { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; }
+.burial-application .application-family-heading h2 { font-size: 15px; font-weight: 800; }
+.burial-application .application-family-heading small { font-size: 11px; font-weight: 500; color: var(--text-muted); }
+.burial-application .application-details-step .application-family-empty { padding: 16px; text-align: center; border: 1px dashed var(--border); margin-bottom: 12px; background: transparent; }
+.burial-application .application-details-step .application-family-member { padding: 16px; }
+.burial-application .application-details-step .application-actions { justify-content: center; border-top: 0; padding-top: 0; }
+@media (max-width: 600px) {
+  .burial-application .application-card { gap: 22px; }
+  .burial-application .application-progress { gap: 8px; padding: 16px 0; }
+  .burial-application .progress-step { flex-direction: column; align-items: flex-start; gap: 8px; }
+  .burial-application .step-label { font-size: 11px; }
+  .burial-application .application-requirements, .burial-application .application-field-grid, .burial-application .uploads-grid { grid-template-columns: minmax(0, 1fr); }
+  .burial-application .application-requirement { padding: 16px; }
+  .burial-application .application-section { padding: 16px 12px; gap: 18px; }
+  .burial-application .field-input { font-size: 16px; }
+  .burial-application .application-actions { display: grid; grid-template-columns: minmax(0, 1fr); }
+  .burial-application .application-actions .btn { width: 100%; }
+  .burial-application .application-family-member { padding: 12px; }
+}

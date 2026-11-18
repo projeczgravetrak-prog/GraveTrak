@@ -1,0 +1,95 @@
+/* CPDO settings only: keep shared office/citizen settings and map panels scoped. */
+#screen-app.cpdo-settings-active { height: 100dvh; }
+
+#screen-app.cpdo-settings-active .app-body,
+#screen-app.cpdo-settings-active .main {
+  min-width: 0;
+  min-height: 0;
+}
+
+#panel-settings.cpdo-settings-page {
+  min-width: 0;
+  min-height: 0;
+  container: cpdo-settings / inline-size;
+}
+
+#panel-settings.cpdo-settings-page > .scroll-panel {
+  width: 100%;
+  max-width: 1100px;
+  min-width: 0;
+  min-height: 0;
+  margin: 0 auto;
+  padding: 24px;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+
+/* Remove the old outer "card around all cards" and its 430 px content cap. */
+#panel-settings.cpdo-settings-page .admin-settings-content {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr));
+  align-items: start;
+  gap: 20px;
+  width: 100%;
+  max-width: none;
+  min-width: 0;
+  margin: 0 !important;
+  padding: 0 0 8px;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+#panel-settings.cpdo-settings-page .admin-settings-card {
+  min-width: 0;
+  padding: 20px;
+  border-radius: 14px;
+}
+
+#panel-settings.cpdo-settings-page .admin-settings-card-heading { gap: 12px; padding-bottom: 14px; }
+#panel-settings.cpdo-settings-page .admin-settings-card-heading > div { min-width: 0; }
+#panel-settings.cpdo-settings-page .admin-settings-card-heading h2 { font-size: 12px; line-height: 1.5; }
+#panel-settings.cpdo-settings-page .admin-settings-card-heading p { max-width: none; font-size: 12px; }
+#panel-settings.cpdo-settings-page :is(.admin-settings-card-heading, .admin-settings-row) :is(strong, small, p) { overflow-wrap: anywhere; }
+#panel-settings.cpdo-settings-page .admin-settings-field { font-size: 12px; }
+#panel-settings.cpdo-settings-page .admin-settings-field input { min-height: 44px; }
+
+#panel-settings.cpdo-settings-page .admin-settings-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 16px;
+  min-height: 68px;
+}
+#panel-settings.cpdo-settings-page .admin-settings-row strong { font-size: 13px; line-height: 1.5; }
+#panel-settings.cpdo-settings-page .admin-settings-row small { font-size: 12px; }
+#panel-settings.cpdo-settings-page .admin-settings-row :is(input[type="checkbox"], input[type="radio"]) { justify-self: end; }
+
+#panel-settings.cpdo-settings-page .admin-settings-card[aria-labelledby="office-settings-access"],
+#panel-settings.cpdo-settings-page .admin-settings-save-actions,
+#panel-settings.cpdo-settings-page .admin-settings-account { grid-column: 1 / -1; }
+
+#panel-settings.cpdo-settings-page .admin-settings-actions-list { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+#panel-settings.cpdo-settings-page .admin-settings-content .btn {
+  min-width: 0;
+  min-height: 44px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  line-height: 1.5;
+}
+#panel-settings.cpdo-settings-page .admin-settings-save-actions { justify-content: flex-end; gap: 12px; padding: 0; }
+#panel-settings.cpdo-settings-page .admin-settings-save-actions .btn { padding: 10px 20px; }
+
+#panel-settings.cpdo-settings-page .admin-settings-account { display: flex; flex-wrap: wrap; align-items: center; gap: 16px; }
+#panel-settings.cpdo-settings-page .admin-settings-account .admin-settings-card-heading { flex: 1 1 240px; margin: 0; padding: 0; border: 0; }
+#panel-settings.cpdo-settings-page .admin-settings-account .admin-settings-logout { width: auto; max-width: 100%; padding: 10px 18px; }
+
+@container cpdo-settings (max-width: 660px) {
+  #panel-settings.cpdo-settings-page > .scroll-panel { padding: 18px 16px calc(24px + env(safe-area-inset-bottom, 0px)); }
+  #panel-settings.cpdo-settings-page .admin-settings-content { gap: 16px; }
+  #panel-settings.cpdo-settings-page .admin-settings-card { padding: 18px 16px; }
+  #panel-settings.cpdo-settings-page .admin-settings-actions-list { grid-template-columns: minmax(0, 1fr); }
+  #panel-settings.cpdo-settings-page .admin-settings-save-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  #panel-settings.cpdo-settings-page .admin-settings-account .admin-settings-logout { width: 100%; }
+  #panel-settings.cpdo-settings-page .admin-settings-field input { font-size: 16px; }
+}

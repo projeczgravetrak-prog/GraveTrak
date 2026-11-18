@@ -1,0 +1,56 @@
+﻿/* Shared controls for the guest and signed-in public maps. */
+#screen-public {
+  --map-controls-surface: var(--visitor-surface, var(--citizen-surface, var(--bg-card)));
+  --map-controls-soft: var(--visitor-soft, var(--citizen-soft, var(--bg-surface)));
+  --map-controls-text: var(--visitor-text, var(--text-primary));
+  --map-controls-muted: var(--visitor-muted, var(--text-secondary));
+  --map-controls-border: var(--visitor-border, var(--citizen-line, var(--border)));
+  --map-controls-accent: var(--visitor-blue, var(--accent));
+  --map-controls-shadow: var(--visitor-shadow, var(--citizen-shadow, 0 4px 20px #14304617));
+  --public-map-tools-top: 106px;
+}
+#screen-public :is(.visitor-map-tools, .visitor-basemap-dock, .public-map-popover)[hidden] { display: none !important; }
+#screen-public:is(.is-guest, .user-logged-in) .visitor-map-tools { position: absolute; top: var(--public-map-tools-top); right: 20px; z-index: 1001; width: 264px; max-width: calc(100% - 40px); }
+#screen-public .public-map-toolbar { display: grid; grid-template-columns: minmax(0, 1fr) 44px 44px; padding: 3px; gap: 2px; background: var(--map-controls-surface); border: 1px solid var(--map-controls-border); border-radius: 14px; box-shadow: var(--map-controls-shadow); }
+#screen-public .public-map-toolbar button { display: flex; align-items: center; justify-content: center; gap: 7px; min-width: 0; min-height: 44px; padding: 0; border: 0; border-radius: 10px; background: transparent; color: var(--map-controls-text); font: inherit; cursor: pointer; }
+#screen-public .public-map-toolbar .cemetery-menu-trigger { padding: 0 8px; font-size: 12px; font-weight: 650; }
+#screen-public .cemetery-menu-trigger > span { flex: 1; text-align: left; white-space: nowrap; }
+#screen-public .public-map-toolbar svg { flex-shrink: 0; }
+#screen-public .public-map-toolbar button:hover, #screen-public .public-map-toolbar button[aria-expanded='true'] { background: var(--map-controls-soft); color: var(--map-controls-accent); }
+#screen-public :is(.visitor-map-tools, .visitor-basemap-dock) button:focus-visible { outline: 2px solid var(--map-controls-accent); outline-offset: -3px; }
+#screen-public .public-map-popover { position: absolute; top: calc(100% + 10px); right: 0; width: 280px; max-width: calc(100vw - 24px); padding: 12px; box-sizing: border-box; max-height: calc(100dvh - var(--public-map-tools-top) - 84px); overflow-y: auto; overscroll-behavior: contain; background: var(--map-controls-surface); color: var(--map-controls-text); border: 1px solid var(--map-controls-border); border-radius: 14px; box-shadow: var(--map-controls-shadow); }
+#screen-public .cemetery-selector-heading { margin: 0 0 10px; color: var(--map-controls-muted); font-size: 11px; font-weight: 600; }
+#screen-public .cemetery-preview-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+#screen-public .cemetery-preview-tile { position: relative; isolation: isolate; overflow: hidden; min-width: 0; height: 104px; padding: 0; border: 2px solid transparent; border-radius: 10px; background: #faf9f3; color: #fff; cursor: pointer; }
+#screen-public .cemetery-layout-thumbnail { position: absolute; inset: 0 0 24px; display: block; pointer-events: none; }
+#screen-public .cemetery-layout-thumbnail .cemetery-layout-preview { width: 100%; height: 100%; aspect-ratio: auto; }
+#screen-public .cemetery-preview-tile::after { content: ''; position: absolute; inset: auto 0 0; height: 24px; z-index: 1; background: #183247; pointer-events: none; }
+#screen-public .cemetery-photo-caption { position: absolute; left: 6px; right: 6px; bottom: 5px; z-index: 2; color: #fff; font-size: 11px; font-weight: 650; }
+#screen-public .cemetery-photo-selected { position: absolute; top: 5px; right: 5px; z-index: 2; width: 18px; height: 18px; display: grid; place-items: center; border: 1px solid #fff; border-radius: 50%; background: #087bb5; color: #fff; opacity: 0; }
+#screen-public .cemetery-preview-tile[aria-pressed='true'], #screen-public .cemetery-preview-tile:hover { border-color: var(--map-controls-accent); }
+#screen-public .cemetery-preview-tile[aria-pressed='true'] .cemetery-photo-selected { opacity: 1; }
+#screen-public .public-map-more { width: 264px; padding: 10px; }
+#screen-public .public-map-more :is(.public-map-menu-row, .guide-trigger) { display: flex; align-items: center; justify-content: flex-start; gap: 12px; width: 100%; min-height: 48px; padding: 9px; box-sizing: border-box; text-align: left; border: 0; border-radius: 9px; background: transparent; color: var(--map-controls-text); font: inherit; cursor: pointer; }
+#screen-public .public-map-menu-row svg, #screen-public .public-map-more .guide-trigger svg { flex-shrink: 0; }
+#screen-public .public-map-menu-row span { min-width: 0; }
+#screen-public .public-map-menu-row strong { display: block; font-size: 12px; font-weight: 600; }
+#screen-public .public-map-menu-row small { display: block; margin-top: 4px; font-size: 10px; color: var(--map-controls-muted); }
+#screen-public .public-map-more .guide-trigger { font-size: 12px; font-weight: 600; }
+#screen-public .public-map-more :is(.public-map-menu-row, .guide-trigger):hover { background: var(--map-controls-soft); }
+#screen-public:is(.is-guest, .user-logged-in) .visitor-basemap-dock { position: absolute; left: 20px; bottom: 24px; z-index: 1001; width: 84px; padding: 4px; box-sizing: border-box; background: var(--map-controls-surface); border: 1px solid var(--map-controls-border); border-radius: 14px; box-shadow: var(--map-controls-shadow); }
+#screen-public:is(.is-guest, .user-logged-in) .visitor-basemap-dock .leaflet-basemap-control { position: static !important; inset: auto !important; width: 100%; max-width: none; transform: none; margin: 0; }
+#screen-public:is(.is-guest, .user-logged-in):is(.is-navigating, .has-active-page) :is(.visitor-map-tools, .visitor-basemap-dock) { display: none; }
+@media (min-width: 769px) {
+  #screen-public.is-guest.visitor-guide-open .visitor-basemap-dock { left: 328px; }
+  #screen-public.user-logged-in { --public-map-tools-top: 96px; }
+  #screen-public.user-logged-in.sidebar-open .visitor-basemap-dock { left: 304px; }
+  #screen-public:is(.is-guest, .user-logged-in).has-selected-grave .grave-panel.show { top: calc(var(--public-map-tools-top) + var(--public-map-tools-height, 52px) + 12px); right: 20px; max-height: calc(100dvh - var(--public-map-tools-top) - var(--public-map-tools-height, 52px) - 32px); }
+}
+@media (min-width: 1151px) { #screen-public.user-logged-in { --public-map-tools-top: 20px; } }
+@media (max-width: 768px) {
+  #screen-public:is(.is-guest, .user-logged-in) .visitor-map-tools { position: fixed; top: calc(var(--map-toolbar-top) + 78px); right: 12px; max-width: calc(100% - 24px); }
+  #screen-public.user-logged-in .visitor-map-tools { top: calc(var(--map-toolbar-top) + 72px); }
+  #screen-public .public-map-popover { max-height: calc(100dvh - var(--map-toolbar-top, 16px) - 250px); }
+  #screen-public:is(.is-guest, .user-logged-in) .visitor-basemap-dock { position: fixed; left: 12px; bottom: calc(88px + max(16px, env(safe-area-inset-bottom, 0px))); }
+  #screen-public.has-selected-grave .visitor-basemap-dock, #screen-public.is-guest.visitor-guide-open .visitor-basemap-dock { display: none; }
+}

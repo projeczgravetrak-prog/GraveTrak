@@ -1,0 +1,10 @@
+.niche-section-selector { width: 100%; min-width: 0; }
+.niche-section-pagination { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; margin-top: 12px; color: var(--text-secondary); font-size: 12px; }
+.niche-section-pagination > div { display: flex; align-items: center; gap: 10px; }
+.niche-section-pagination .btn { min-height: 40px; }
+.niche-section-pagination button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+@media (max-width: 520px) {
+  .niche-section-pagination { justify-content: center; }
+  .niche-section-pagination > span { width: 100%; text-align: center; }
+  .niche-section-pagination > div { width: 100%; justify-content: space-between; gap: 6px; }
+}

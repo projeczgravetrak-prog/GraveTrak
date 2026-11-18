@@ -1,0 +1,21 @@
+.admin-app-pagination {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 2px;
+  padding: 12px 2px 4px;
+  border-top: 1px solid var(--border);
+  color: var(--text-secondary);
+  font-size: 12px;
+}
+
+.admin-app-pagination > div { display: flex; gap: 8px; }
+.admin-app-pagination .btn { min-width: 84px; }
+.admin-app-pagination .btn:disabled { cursor: not-allowed; opacity: .5; }
+
+@media (max-width: 620px) {
+  .admin-app-pagination { align-items: stretch; flex-direction: column; }
+  .admin-app-pagination > div { justify-content: space-between; }
+  .admin-app-pagination .btn { flex: 1; }
+}

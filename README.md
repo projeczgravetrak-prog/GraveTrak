@@ -4,7 +4,8 @@ Cemetery management and geospatial mapping for Lucena City, built with React,
 Vite, Django REST Framework, and PostgreSQL. Local SQLite development is also
 supported by the backend settings.
 
-- **Run the existing system:** [START_HERE.md](START_HERE.md).
+- **Run a GitHub source checkout:** use the fresh-development setup below.
+- **Run the private handoff with its existing records:** [START_HERE.md](START_HERE.md).
 - **Find the models or explain a feature:** [docs/CODE_GUIDE.md](docs/CODE_GUIDE.md).
 - **Browse source in VS Code:** open [GraveTrak.code-workspace](GraveTrak.code-workspace).
 
@@ -50,7 +51,42 @@ and search. They remain on disk; opening the folder normally shows them again.
 `frontend/anothermap.json` is imported by the current map pages. The office
 wrappers still use `LegacyAdminWorkspace.jsx`. Both are active source inputs.
 
-## Start this local handoff
+## Run a GitHub source checkout
+
+This repository contains source code, migrations, tests, map assets, and setup
+references. Credentials, database backups, uploaded documents, installed
+dependencies, and generated test reports stay outside Git. A fresh checkout
+starts with an empty development database; it does not copy the existing local
+or Supabase records.
+
+Install Python 3.12 or newer and Node.js 22.13 or newer. In a PowerShell window
+at the project root, create a separate local development database:
+
+```powershell
+cd backend
+py -3 -m venv venv
+.\venv\Scripts\python.exe -m pip install -r requirements.txt
+$env:DJANGO_DEBUG = "1"
+$env:DB_ENGINE = "sqlite"
+.\venv\Scripts\python.exe manage.py migrate
+.\venv\Scripts\python.exe manage.py runserver 127.0.0.1:8000
+```
+
+In another PowerShell window at the project root:
+
+```powershell
+cd frontend
+npm ci
+npm run dev
+```
+
+Open <http://127.0.0.1:5173>. Configure a PostgreSQL/Supabase connection separately
+using the backend process variables described in [backend/README.md](backend/README.md)
+and [backend/.env.example](backend/.env.example). Django does not automatically
+load that example file. Use a verified migration/data-transfer plan when changing
+an existing database.
+
+## Start the private local handoff
 
 Follow [START_HERE.md](START_HERE.md) for prerequisites and first-time setup.
 After setup, run these from the project root in separate PowerShell windows:

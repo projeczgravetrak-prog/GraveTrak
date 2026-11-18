@@ -1,0 +1,151 @@
+BEGIN
+SET
+SET
+     audit      | read_only | audit_date | api_migrations 
+----------------+-----------+------------+----------------
+ database_scope | on        | 2026-11-05 |             40
+(1 row)
+
+   audit    |       entity        | count 
+------------+---------------------+-------
+ row_counts | burial_applications |    42
+ row_counts | legacy_applications |     4
+ row_counts | graves              |     0
+ row_counts | ground_plots        |  3559
+ row_counts | columbarium_slots   | 16450
+ row_counts | status_events       |    50
+ row_counts | maintenance_reports |     1
+ row_counts | interviews          |    17
+(8 rows)
+
+       audit        |       status       | records | first_submission | last_submission | approval_dates | completion_timestamps | scheduled_burial_dates | executed_dates | linked_ground_plots | location_text 
+--------------------+--------------------+---------+------------------+-----------------+----------------+-----------------------+------------------------+----------------+---------------------+---------------
+ application_status | action_required    |       1 | 2026-06-03       | 2026-06-03      |              0 |                     0 |                      0 |              0 |                   0 |             0
+ application_status | documents_complete |       1 | 2026-06-23       | 2026-06-23      |              0 |                     0 |                      0 |              0 |                   0 |             0
+ application_status | for_interview      |       7 | 2026-06-23       | 2026-11-05      |              0 |                     0 |                      0 |              0 |                   0 |             0
+ application_status | pending_review     |      23 | 2026-05-13       | 2026-10-12      |              0 |                     0 |                      0 |              0 |                   0 |             0
+ application_status | slot_assigned      |      10 | 2026-10-12       | 2026-10-30      |             10 |                     0 |                      0 |              0 |                   0 |            10
+(5 rows)
+
+      audit       |  month  | submissions | approvals | completed_burials | scheduled_dates 
+------------------+---------+-------------+-----------+-------------------+-----------------
+ monthly_activity | 2026-05 |          16 |         0 |                 0 |               0
+ monthly_activity | 2026-06 |           8 |         0 |                 0 |               0
+ monthly_activity | 2026-08 |           2 |         0 |                 0 |               0
+ monthly_activity | 2026-09 |           3 |         0 |                 0 |               0
+ monthly_activity | 2026-10 |          12 |        10 |                 0 |               0
+ monthly_activity | 2026-11 |           1 |         0 |                 0 |               0
+(6 rows)
+
+    audit     | missing_submission | completed_missing_execution | execution_on_noncompleted | approval_before_submission | completion_before_submission | completion_before_approval | burial_before_death | future_execution | future_submission | execution_differs_from_schedule | execution_differs_from_completion_local_date | distinct_submission_days | distinct_completed_burial_days 
+--------------+--------------------+-----------------------------+---------------------------+----------------------------+------------------------------+----------------------------+---------------------+------------------+-------------------+---------------------------------+----------------------------------------------+--------------------------+--------------------------------
+ date_quality |                  0 |                           0 |                         0 |                          0 |                            0 |                          0 |                   0 |                0 |                 0 |                               0 |                                            0 |                       21 |                              0
+(1 row)
+
+      audit      | valid_approval_pairs | mean_hours | median_hours | approvals_under_one_minute 
+-----------------+----------------------+------------+--------------+----------------------------
+ processing_time |                   10 |      36.02 |         0.02 |                          5
+(1 row)
+
+      audit       |       status       | cemetery_source | records 
+------------------+--------------------+-----------------+---------
+ location_linkage | action_required    | unknown         |       1
+ location_linkage | documents_complete | unknown         |       1
+ location_linkage | for_interview      | unknown         |       7
+ location_linkage | pending_review     | unknown         |      23
+ location_linkage | slot_assigned      | old_text_only   |      10
+(5 rows)
+
+      audit       | cemetery |  status   | section_status | section_active | cemetery_active | slots | assigned_links | occupant_links 
+------------------+----------+-----------+----------------+----------------+-----------------+-------+----------------+----------------
+ ground_inventory | new      | available | active         | t              | t               |  1736 |              0 |              0
+ ground_inventory | old      | available | active         | t              | t               |  1823 |              0 |              0
+(2 rows)
+
+      audit      | cemetery_map |  status   | slots | with_occupant_name | first_created | last_created 
+-----------------+--------------+-----------+-------+--------------------+---------------+--------------
+ niche_inventory | new          | available |  6938 |                  0 | 2026-06-09    | 2026-10-06
+ niche_inventory | new          | occupied  |     6 |                  6 | 2026-06-09    | 2026-06-09
+ niche_inventory | old          | available |  9485 |                  0 | 2026-06-09    | 2026-10-26
+ niche_inventory | old          | occupied  |    21 |                 21 | 2026-06-09    | 2026-06-09
+(4 rows)
+
+ audit | status | graves | with_legacy_dates | year_range_only | with_notes | cemetery_in_location | first_created | last_created 
+-------+--------+--------+-------------------+-----------------+------------+----------------------+---------------+--------------
+(0 rows)
+
+      audit       | available_with_application_link | occupied_without_occupant_link | missing_structured_location | section_cemetery_mismatch | exact_grave_plot_id_overlap 
+------------------+---------------------------------+--------------------------------+-----------------------------+---------------------------+-----------------------------
+ ground_integrity |                               0 |                              0 |                           0 |                         0 |                           0
+(1 row)
+
+     audit      |     new_status     | events | first_event | last_event 
+----------------+--------------------+--------+-------------+------------
+ status_history | action_required    |      1 | 2026-10-12  | 2026-10-12
+ status_history | approved           |      8 | 2026-10-25  | 2026-10-30
+ status_history | documents_complete |     18 | 2026-08-31  | 2026-11-05
+ status_history | for_interview      |     21 | 2026-08-31  | 2026-11-05
+ status_history | slot_assigned      |      2 | 2026-10-25  | 2026-10-25
+(5 rows)
+
+       audit       | code | status | is_active | sections 
+-------------------+------+--------+-----------+----------
+ section_inventory | new  | active | t         |       14
+ section_inventory | old  | active | t         |       29
+(2 rows)
+
+             audit              | records_with_testlike_name | records_with_testlike_id | distinct_submission_minutes 
+--------------------------------+----------------------------+--------------------------+-----------------------------
+ application_provenance_signals |                          2 |                        0 |                          42
+(1 row)
+
+          audit           |    day     | applications 
+--------------------------+------------+--------------
+ application_daily_counts | 2026-05-13 |            5
+ application_daily_counts | 2026-05-14 |            7
+ application_daily_counts | 2026-05-22 |            1
+ application_daily_counts | 2026-05-24 |            1
+ application_daily_counts | 2026-05-27 |            1
+ application_daily_counts | 2026-05-30 |            1
+ application_daily_counts | 2026-06-02 |            1
+ application_daily_counts | 2026-06-03 |            2
+ application_daily_counts | 2026-06-07 |            1
+ application_daily_counts | 2026-06-11 |            1
+ application_daily_counts | 2026-06-22 |            1
+ application_daily_counts | 2026-06-23 |            2
+ application_daily_counts | 2026-08-31 |            2
+ application_daily_counts | 2026-09-04 |            2
+ application_daily_counts | 2026-09-25 |            1
+ application_daily_counts | 2026-10-12 |            2
+ application_daily_counts | 2026-10-24 |            1
+ application_daily_counts | 2026-10-25 |            2
+ application_daily_counts | 2026-10-26 |            5
+ application_daily_counts | 2026-10-30 |            2
+ application_daily_counts | 2026-11-05 |            1
+(21 rows)
+
+         audit          | cemetery_map | active |  status   | slots 
+------------------------+--------------+--------+-----------+-------
+ niche_active_inventory | new          | t      | available |  6938
+ niche_active_inventory | new          | t      | occupied  |     6
+ niche_active_inventory | old          | f      | available |  1664
+ niche_active_inventory | old          | t      | available |  7821
+ niche_active_inventory | old          | t      | occupied  |    21
+(5 rows)
+
+           audit           | applications_with_locations | matching_niche_ids | matched_occupied_niches | distinct_matched_niches 
+---------------------------+-----------------------------+--------------------+-------------------------+-------------------------
+ text_assignment_integrity |                          10 |                 10 |                      10 |                      10
+(1 row)
+
+         audit          | occupied_niches | matched_application_location 
+------------------------+-----------------+------------------------------
+ occupied_niche_linkage |              27 |                           10
+(1 row)
+
+           audit           | status | count 
+---------------------------+--------+-------
+ legacy_application_status | Review |     4
+(1 row)
+
+COMMIT

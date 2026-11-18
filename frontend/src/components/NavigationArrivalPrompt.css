@@ -1,0 +1,21 @@
+.navigation-arrival-overlay.modal-overlay { z-index: 25000; padding: 16px; background: #10283b80; }
+.navigation-arrival-overlay .modal { width: min(490px, 100%); max-width: 100%; max-height: calc(100dvh - 32px); display: flex; flex-direction: column; background: var(--bg-card); color: var(--text-primary); border-radius: 17px; box-shadow: 0 24px 80px #0f263b33; }
+.navigation-arrival-overlay .modal-header { padding: 19px 22px; gap: 14px; flex-shrink: 0; }
+.navigation-arrival-overlay .modal-title { font-size: 17px; line-height: 1.4; }
+.navigation-arrival-overlay .modal-body { overflow-y: auto; padding: 22px; min-height: 0; }
+.arrival-symbol { display: grid; place-items: center; width: 49px; height: 52px; border: 1px solid #1687c92b; border-radius: 13px; color: var(--accent); background: #1687c90d; margin-bottom: 17px; }
+.arrival-symbol svg { width: 27px; height: 27px; }
+.navigation-arrival-overlay h3 { font-size: 19px; line-height: 1.5; margin: 0 0 9px; letter-spacing: -.4px; }
+.arrival-intro, .arrival-note { font-size: 12px; line-height: 1.8; color: var(--text-secondary); margin: 0; }
+.arrival-record { margin: 18px 0; padding: 15px; border: 1px solid var(--border); border-radius: 10px; background: var(--bg-base); }
+.arrival-record > strong { display: block; margin-bottom: 13px; font-size: 14px; overflow-wrap: anywhere; }
+.arrival-record dl { margin: 0; display: grid; gap: 11px; }
+.arrival-record dl > div { display: grid; grid-template-columns: 75px minmax(0, 1fr); gap: 12px; }
+.arrival-record dt { font-size: 11px; color: var(--text-muted); line-height: 1.6; }
+.arrival-record dd { margin: 0; font-size: 12px; line-height: 1.6; color: var(--text-primary); overflow-wrap: anywhere; }
+.arrival-note { font-size: 11px; }
+.arrival-actions { display: flex; flex-wrap: wrap; gap: 9px; justify-content: flex-end; margin-top: 20px; }
+.navigation-arrival-overlay .arrival-actions .btn { min-height: 42px; font-size: 12px; border-radius: 8px; }
+.arrival-reopen { border-color: #1687c959 !important; color: var(--accent-dark) !important; background: var(--bg-card) !important; }
+[data-theme=dark] .arrival-reopen { color: var(--text-accent) !important; }
+@media (max-width: 480px) { .navigation-arrival-overlay .modal-header { padding: 17px; } .navigation-arrival-overlay .modal-body { padding: 18px; } .arrival-actions { flex-direction: column-reverse; } .arrival-actions .btn { width: 100%; } }

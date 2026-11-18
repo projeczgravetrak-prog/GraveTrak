@@ -1,0 +1,52 @@
+/* Keep CPDO's status palette, interactive layers and drawing tools independent
+   of this presentation change. Use the public map's natural light-mode tiles. */
+[data-theme='light'] #panel-planning #planning-map .leaflet-tile { filter: none; }
+#panel-planning {
+  --map-controls-surface: var(--bg-card);
+  --map-controls-muted: var(--text-secondary);
+  --map-controls-text: var(--text-primary);
+  --map-controls-border: var(--border);
+  --map-controls-accent: var(--accent);
+  --map-controls-shadow: 0 6px 20px #142b451a;
+}
+/* Legacy .map-fab rules force left/top/padding with !important. Keep that
+   class for the drawing hit guards, but give this toolbar its own placement. */
+#panel-planning .map-fab.cpdo-map-controls {
+  position: absolute;
+  top: 16px !important; right: 16px !important;
+  left: auto !important; bottom: auto !important;
+  z-index: 1140 !important;
+  display: grid; grid-template-columns: minmax(0, 1fr) 44px 44px; gap: 3px;
+  width: 280px; max-width: calc(100% - 32px); box-sizing: border-box;
+  padding: 3px !important; border: 1px solid var(--border);
+  border-radius: 14px !important; background: var(--bg-card) !important;
+  box-shadow: var(--map-controls-shadow) !important; backdrop-filter: none !important;
+}
+#panel-planning .cpdo-map-controls[hidden], #panel-planning .cpdo-cemetery-options[hidden] { display: none !important; }
+#panel-planning .cpdo-cemetery-selector { min-width: 0; }
+#panel-planning :is(.cpdo-cemetery-trigger, .cpdo-overview-trigger) { display: flex; align-items: center; justify-content: center; gap: 7px; min-width: 0; width: 100%; min-height: 44px; padding: 0 7px; border: 0; border-radius: 10px; background: transparent; color: var(--text-primary); font: inherit; font-size: 12px; font-weight: 650; cursor: pointer; }
+#panel-planning .cpdo-cemetery-trigger > span { flex: 1; text-align: left; white-space: nowrap; }
+#panel-planning .cpdo-cemetery-trigger svg { flex-shrink: 0; }
+#panel-planning :is(.cpdo-cemetery-trigger, .cpdo-overview-trigger):hover:not(:disabled), #panel-planning .cpdo-cemetery-trigger[aria-expanded='true'] { background: var(--bg-surface); color: var(--accent); }
+#panel-planning .cpdo-map-controls button:disabled { opacity: .55; cursor: not-allowed; }
+#panel-planning .cpdo-map-controls button:focus-visible { outline: 2px solid var(--accent); outline-offset: -3px; }
+#panel-planning .cpdo-cemetery-options { position: absolute; top: calc(100% + 10px); right: 0; width: 280px; max-width: calc(100vw - 24px); box-sizing: border-box; padding: 12px; border: 1px solid var(--border); border-radius: 14px; background: var(--bg-card); box-shadow: var(--map-controls-shadow); }
+#panel-planning .cpdo-cemetery-options > p { margin: 0 0 10px; font-size: 11px; color: var(--text-secondary); }
+#panel-planning .cpdo-cemetery-previews { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+#panel-planning .cpdo-cemetery-preview { position: relative; isolation: isolate; overflow: hidden; height: 104px; min-width: 0; padding: 0; border: 2px solid transparent; border-radius: 10px; background: #faf9f3; cursor: pointer; }
+#panel-planning .cpdo-cemetery-preview[aria-pressed='true'], #panel-planning .cpdo-cemetery-preview:hover { border-color: var(--accent); }
+#panel-planning .cpdo-cemetery-picture { position: absolute; inset: 0 0 24px; pointer-events: none; }
+#panel-planning .cpdo-cemetery-picture .cemetery-layout-preview { width: 100%; height: 100%; aspect-ratio: auto; }
+#panel-planning .cpdo-cemetery-caption { position: absolute; bottom: 0; left: 0; right: 0; padding: 6px 2px; background: #183247; color: #fff; font-size: 11px; font-weight: 650; }
+#panel-planning .cpdo-cemetery-check { position: absolute; top: 5px; right: 5px; display: grid; place-items: center; width: 18px; height: 18px; border-radius: 50%; border: 1px solid #fff; background: var(--accent); color: #fff; font-size: 12px; }
+#panel-planning .cpdo-map-controls .leaflet-basemap-control { position: static !important; inset: auto !important; width: 44px; max-width: none; margin: 0; transform: none; }
+#panel-planning .cpdo-map-controls .leaflet-basemap-toggle { width: 44px; height: 44px; border-radius: 9px; }
+#panel-planning .cpdo-map-controls .leaflet-basemap-toggle .leaflet-basemap-caption { bottom: 4px; left: 1px; right: 1px; font-size: 8px; }
+#panel-planning .cpdo-map-controls :is(.leaflet-basemap-popover, .leaflet-basemap-status:not([hidden])) { top: calc(100% + 10px); bottom: auto; left: auto; right: 0; width: 220px; }
+#panel-planning[data-map-ready='false'] :is(.planning-capacity-fab, .planning-draw-fab, .planning-zones-fab, .cpdo-mobile-map-tools) { visibility: hidden; pointer-events: none; }
+@media (min-width: 769px) {
+  #panel-planning .map-fab.planning-zones-fab { top: 80px !important; }
+}
+@media (max-width: 768px) {
+  #panel-planning .map-fab.cpdo-map-controls { top: 10px !important; right: 12px !important; max-width: calc(100% - 24px); }
+}

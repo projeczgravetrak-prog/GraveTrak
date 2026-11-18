@@ -1,0 +1,18 @@
+.cpdo-mobile-map-tools { display: none; }
+@media (max-width: 768px) {
+  #panel-planning .cpdo-mobile-map-tools { display: flex; position: absolute; bottom: 22px; left: 12px; right: 12px; gap: 6px; z-index: 1100; padding: 6px; border: 1px solid var(--border); border-radius: 14px; background: var(--bg-card); box-shadow: 0 3px 12px #0002; }
+  #panel-planning .cpdo-mobile-map-tools button { flex: 1; min-width: 0; min-height: 42px; border: 0; border-radius: 9px; background: var(--bg-surface); color: var(--text-primary); font: inherit; font-size: 12px; font-weight: 700; cursor: pointer; }
+  #panel-planning .cpdo-mobile-map-tools button[aria-expanded="true"] { background: var(--accent); color: #fff; }
+  #panel-planning .cpdo-mobile-map-tools button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  #panel-planning .map-fab:is(.planning-capacity-fab, .planning-zones-fab, .planning-draw-fab) { display: none; top: auto !important; bottom: 86px !important; left: 12px !important; right: 12px !important; width: auto !important; min-width: 0 !important; max-width: none !important; max-height: min(44%, 360px) !important; overflow-y: auto !important; overscroll-behavior: contain; padding: 14px !important; border-radius: 14px; z-index: 1100; }
+  #panel-planning[data-mobile-panel="capacity"] .planning-capacity-fab,
+  #panel-planning[data-mobile-panel="zones"] .planning-zones-fab,
+  #panel-planning[data-mobile-panel="tools"] .planning-draw-fab { display: block; }
+  #panel-planning .planning-zones-fab input, #panel-planning .planning-zones-fab select { min-width: 0; width: 100%; box-sizing: border-box; }
+  #panel-planning .cemetery-switcher-container { top: 10px !important; left: 12px !important; right: 12px !important; justify-content: center; padding: 4px !important; backdrop-filter: none !important; }
+  #panel-planning .cemetery-switcher-container .btn { flex: 1; min-width: 0; height: 40px !important; }
+  #panel-planning .leaflet-basemap-control { top: 68px !important; left: 12px !important; right: auto !important; transform: none !important; max-width: calc(100% - 74px); }
+  #panel-planning .leaflet-bottom { bottom: 84px; }
+  #panel-planning .leaflet-bottom.leaflet-right:has(.leaflet-control-attribution) { bottom: 0; }
+  #panel-planning .planning-error-fab { top: 120px !important; left: 12px !important; right: 12px !important; max-width: none !important; }
+}

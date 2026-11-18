@@ -1,0 +1,1174 @@
+[
+  {
+    "name": "partial overlap",
+    "first": {
+      "type": "Polygon",
+      "coordinates": [
+        [
+          [
+            1,
+            1
+          ],
+          [
+            5,
+            1
+          ],
+          [
+            5,
+            5
+          ],
+          [
+            1,
+            5
+          ],
+          [
+            1,
+            1
+          ]
+        ]
+      ]
+    },
+    "second": {
+      "type": "Polygon",
+      "coordinates": [
+        [
+          [
+            3,
+            3
+          ],
+          [
+            7,
+            3
+          ],
+          [
+            7,
+            7
+          ],
+          [
+            3,
+            7
+          ],
+          [
+            3,
+            3
+          ]
+        ]
+      ]
+    },
+    "expected": true
+  },
+  {
+    "name": "identical",
+    "first": {
+      "type": "Polygon",
+      "coordinates": [
+        [
+          [
+            1,
+            1
+          ],
+          [
+            5,
+            1
+          ],
+          [
+            5,
+            5
+          ],
+          [
+            1,
+            5
+          ],
+          [
+            1,
+            1
+          ]
+        ]
+      ]
+    },
+    "second": {
+      "type": "Polygon",
+      "coordinates": [
+        [
+          [
+            1,
+            1
+          ],
+          [
+            5,
+            1
+          ],
+          [
+            5,
+            5
+          ],
+          [
+            1,
+            5
+          ],
+          [
+            1,
+            1
+          ]
+        ]
+      ]
+    },
+    "expected": true
+  },
+  {
+    "name": "contained",
+    "first": {
+      "type": "Polygon",
+      "coordinates": [
+        [
+          [
+            1,
+            1
+          ],
+          [
+            5,
+            1
+          ],
+          [
+            5,
+            5
+          ],
+          [
+            1,
+            5
+          ],
+          [
+            1,
+            1
+          ]
+        ]
+      ]
+    },
+    "second": {
+      "type": "Polygon",
+      "coordinates": [
+        [
+          [
+            2,
+            2
+          ],
+          [
+            3,
+            2
+          ],
+          [
+            3,
+            3
+          ],
+          [
+            2,
+            3
+          ],
+          [
+            2,
+            2
+          ]
+        ]
+      ]
+    },
+    "expected": true
+  },
+  {
+    "name": "enclosing",
+    "first": {
+      "type": "Polygon",
+      "coordinates": [
+        [
+          [
+            1,
+            1
+          ],
+          [
+            5,
+            1
+          ],
+          [
+            5,
+            5
+          ],
+          [
+            1,
+            5
+          ],
+          [
+            1,
+            1
+          ]
+        ]
+      ]
+    },
+    "second": {
+      "type": "Polygon",
+      "coordinates": [
+        [
+          [
+            0,
+            0
+          ],
+          [
+            6,
+            0
+          ],
+          [
+            6,
+            6
+          ],
+          [
+            0,
+            6
+          ],
+          [
+            0,
+            0
+          ]
+        ]
+      ]
+    },
+    "expected": true
+  },
+  {
+    "name": "shared edge",
+    "first": {
+      "type": "Polygon",
+      "coordinates": [
+        [
+          [
+            1,
+            1
+          ],
+          [
+            5,
+            1
+          ],
+          [
+            5,
+            5
+          ],
+          [
+            1,
+            5
+          ],
+          [
+            1,
+            1
+          ]
+        ]
+      ]
+    },
+    "second": {
+      "type": "Polygon",
+      "coordinates": [
+        [
+          [
+            5,
+            1
+          ],
+          [
+            8,
+            1
+          ],
+          [
+            8,
+            5
+          ],
+          [
+            5,
+            5
+          ],
+          [
+            5,
+            1
+          ]
+        ]
+      ]
+    },
+    "expected": false
+  },
+  {
+    "name": "shared corner",
+    "first": {
+      "type": "Polygon",
+      "coordinates": [
+        [
+          [
+            1,
+            1
+          ],
+          [
+            5,
+            1
+          ],
+          [
+            5,
+            5
+          ],
+          [
+            1,
+            5
+          ],
+          [
+            1,
+            1
+          ]
+        ]
+      ]
+    },
+    "second": {
+      "type": "Polygon",
+      "coordinates": [
+        [
+          [
+            5,
+            5
+          ],
+          [
+            8,
+            5
+          ],
+          [
+            8,
+            8
+          ],
+          [
+            5,
+            8
+          ],
+          [
+            5,
+            5
+          ]
+        ]
+      ]
+    },
+    "expected": false
+  },
+  {
+    "name": "separate",
+    "first": {
+      "type": "Polygon",
+      "coordinates": [
+        [
+          [
+            1,
+            1
+          ],
+          [
+            5,
+            1
+          ],
+          [
+            5,
+            5
+          ],
+          [
+            1,
+            5
+          ],
+          [
+            1,
+            1
+          ]
+        ]
+      ]
+    },
+    "second": {
+      "type": "Polygon",
+      "coordinates": [
+        [
+          [
+            6,
+            1
+          ],
+          [
+            8,
+            1
+          ],
+          [
+            8,
+            3
+          ],
+          [
+            6,
+            3
+          ],
+          [
+            6,
+            1
+          ]
+        ]
+      ]
+    },
+    "expected": false
+  },
+  {
+    "name": "collinear partial area",
+    "first": {
+      "type": "Polygon",
+      "coordinates": [
+        [
+          [
+            1,
+            1
+          ],
+          [
+            5,
+            1
+          ],
+          [
+            5,
+            5
+          ],
+          [
+            1,
+            5
+          ],
+          [
+            1,
+            1
+          ]
+        ]
+      ]
+    },
+    "second": {
+      "type": "Polygon",
+      "coordinates": [
+        [
+          [
+            3,
+            1
+          ],
+          [
+            7,
+            1
+          ],
+          [
+            7,
+            5
+          ],
+          [
+            3,
+            5
+          ],
+          [
+            3,
+            1
+          ]
+        ]
+      ]
+    },
+    "expected": true
+  },
+  {
+    "name": "cross with no contained vertices",
+    "first": {
+      "type": "Polygon",
+      "coordinates": [
+        [
+          [
+            0,
+            2
+          ],
+          [
+            6,
+            2
+          ],
+          [
+            6,
+            3
+          ],
+          [
+            0,
+            3
+          ],
+          [
+            0,
+            2
+          ]
+        ]
+      ]
+    },
+    "second": {
+      "type": "Polygon",
+      "coordinates": [
+        [
+          [
+            2,
+            0
+          ],
+          [
+            3,
+            0
+          ],
+          [
+            3,
+            6
+          ],
+          [
+            2,
+            6
+          ],
+          [
+            2,
+            0
+          ]
+        ]
+      ]
+    },
+    "expected": true
+  },
+  {
+    "name": "reversed ring",
+    "first": {
+      "type": "Polygon",
+      "coordinates": [
+        [
+          [
+            1,
+            1
+          ],
+          [
+            5,
+            1
+          ],
+          [
+            5,
+            5
+          ],
+          [
+            1,
+            5
+          ],
+          [
+            1,
+            1
+          ]
+        ]
+      ]
+    },
+    "second": {
+      "type": "Polygon",
+      "coordinates": [
+        [
+          [
+            1,
+            1
+          ],
+          [
+            1,
+            5
+          ],
+          [
+            5,
+            5
+          ],
+          [
+            5,
+            1
+          ],
+          [
+            1,
+            1
+          ]
+        ]
+      ]
+    },
+    "expected": true
+  },
+  {
+    "name": "concave empty notch",
+    "first": {
+      "type": "Polygon",
+      "coordinates": [
+        [
+          [
+            0,
+            0
+          ],
+          [
+            6,
+            0
+          ],
+          [
+            6,
+            2
+          ],
+          [
+            2,
+            2
+          ],
+          [
+            2,
+            6
+          ],
+          [
+            0,
+            6
+          ],
+          [
+            0,
+            0
+          ]
+        ]
+      ]
+    },
+    "second": {
+      "type": "Polygon",
+      "coordinates": [
+        [
+          [
+            3,
+            3
+          ],
+          [
+            5,
+            3
+          ],
+          [
+            5,
+            5
+          ],
+          [
+            3,
+            5
+          ],
+          [
+            3,
+            3
+          ]
+        ]
+      ]
+    },
+    "expected": false
+  },
+  {
+    "name": "concave interior",
+    "first": {
+      "type": "Polygon",
+      "coordinates": [
+        [
+          [
+            0,
+            0
+          ],
+          [
+            6,
+            0
+          ],
+          [
+            6,
+            2
+          ],
+          [
+            2,
+            2
+          ],
+          [
+            2,
+            6
+          ],
+          [
+            0,
+            6
+          ],
+          [
+            0,
+            0
+          ]
+        ]
+      ]
+    },
+    "second": {
+      "type": "Polygon",
+      "coordinates": [
+        [
+          [
+            1,
+            4
+          ],
+          [
+            3,
+            4
+          ],
+          [
+            3,
+            5
+          ],
+          [
+            1,
+            5
+          ],
+          [
+            1,
+            4
+          ]
+        ]
+      ]
+    },
+    "expected": true
+  },
+  {
+    "name": "inside hole",
+    "first": {
+      "type": "Polygon",
+      "coordinates": [
+        [
+          [
+            0,
+            0
+          ],
+          [
+            10,
+            0
+          ],
+          [
+            10,
+            10
+          ],
+          [
+            0,
+            10
+          ],
+          [
+            0,
+            0
+          ]
+        ],
+        [
+          [
+            3,
+            3
+          ],
+          [
+            7,
+            3
+          ],
+          [
+            7,
+            7
+          ],
+          [
+            3,
+            7
+          ],
+          [
+            3,
+            3
+          ]
+        ]
+      ]
+    },
+    "second": {
+      "type": "Polygon",
+      "coordinates": [
+        [
+          [
+            4,
+            4
+          ],
+          [
+            6,
+            4
+          ],
+          [
+            6,
+            6
+          ],
+          [
+            4,
+            6
+          ],
+          [
+            4,
+            4
+          ]
+        ]
+      ]
+    },
+    "expected": false
+  },
+  {
+    "name": "hole edge contact",
+    "first": {
+      "type": "Polygon",
+      "coordinates": [
+        [
+          [
+            0,
+            0
+          ],
+          [
+            10,
+            0
+          ],
+          [
+            10,
+            10
+          ],
+          [
+            0,
+            10
+          ],
+          [
+            0,
+            0
+          ]
+        ],
+        [
+          [
+            3,
+            3
+          ],
+          [
+            7,
+            3
+          ],
+          [
+            7,
+            7
+          ],
+          [
+            3,
+            7
+          ],
+          [
+            3,
+            3
+          ]
+        ]
+      ]
+    },
+    "second": {
+      "type": "Polygon",
+      "coordinates": [
+        [
+          [
+            3,
+            3
+          ],
+          [
+            7,
+            3
+          ],
+          [
+            7,
+            7
+          ],
+          [
+            3,
+            7
+          ],
+          [
+            3,
+            3
+          ]
+        ]
+      ]
+    },
+    "expected": false
+  },
+  {
+    "name": "crossing hole wall",
+    "first": {
+      "type": "Polygon",
+      "coordinates": [
+        [
+          [
+            0,
+            0
+          ],
+          [
+            10,
+            0
+          ],
+          [
+            10,
+            10
+          ],
+          [
+            0,
+            10
+          ],
+          [
+            0,
+            0
+          ]
+        ],
+        [
+          [
+            3,
+            3
+          ],
+          [
+            7,
+            3
+          ],
+          [
+            7,
+            7
+          ],
+          [
+            3,
+            7
+          ],
+          [
+            3,
+            3
+          ]
+        ]
+      ]
+    },
+    "second": {
+      "type": "Polygon",
+      "coordinates": [
+        [
+          [
+            2,
+            4
+          ],
+          [
+            4,
+            4
+          ],
+          [
+            4,
+            6
+          ],
+          [
+            2,
+            6
+          ],
+          [
+            2,
+            4
+          ]
+        ]
+      ]
+    },
+    "expected": true
+  },
+  {
+    "name": "crossings split narrow overlap band",
+    "first": {
+      "type": "Polygon",
+      "coordinates": [
+        [
+          [
+            0,
+            0
+          ],
+          [
+            8,
+            4
+          ],
+          [
+            0,
+            8
+          ],
+          [
+            0,
+            0
+          ]
+        ]
+      ]
+    },
+    "second": {
+      "type": "Polygon",
+      "coordinates": [
+        [
+          [
+            8,
+            0
+          ],
+          [
+            0,
+            4
+          ],
+          [
+            8,
+            8
+          ],
+          [
+            8,
+            0
+          ]
+        ]
+      ]
+    },
+    "expected": true
+  },
+  {
+    "name": "geographic shared edge",
+    "first": {
+      "type": "Polygon",
+      "coordinates": [
+        [
+          [
+            121.6201,
+            13.9381
+          ],
+          [
+            121.6202,
+            13.9381
+          ],
+          [
+            121.6202,
+            13.9382
+          ],
+          [
+            121.6201,
+            13.9382
+          ],
+          [
+            121.6201,
+            13.9381
+          ]
+        ]
+      ]
+    },
+    "second": {
+      "type": "Polygon",
+      "coordinates": [
+        [
+          [
+            121.6202,
+            13.9381
+          ],
+          [
+            121.6203,
+            13.9381
+          ],
+          [
+            121.6203,
+            13.9382
+          ],
+          [
+            121.6202,
+            13.9382
+          ],
+          [
+            121.6202,
+            13.9381
+          ]
+        ]
+      ]
+    },
+    "expected": false
+  },
+  {
+    "name": "geographic thin overlap",
+    "first": {
+      "type": "Polygon",
+      "coordinates": [
+        [
+          [
+            121.6201,
+            13.9381
+          ],
+          [
+            121.6202,
+            13.9381
+          ],
+          [
+            121.6202,
+            13.9382
+          ],
+          [
+            121.6201,
+            13.9382
+          ],
+          [
+            121.6201,
+            13.9381
+          ]
+        ]
+      ]
+    },
+    "second": {
+      "type": "Polygon",
+      "coordinates": [
+        [
+          [
+            121.620199,
+            13.93812
+          ],
+          [
+            121.6203,
+            13.93812
+          ],
+          [
+            121.6203,
+            13.93818
+          ],
+          [
+            121.620199,
+            13.93818
+          ],
+          [
+            121.620199,
+            13.93812
+          ]
+        ]
+      ]
+    },
+    "expected": true
+  },
+  {
+    "name": "open legacy ring",
+    "first": {
+      "type": "Polygon",
+      "coordinates": [
+        [
+          [
+            1,
+            1
+          ],
+          [
+            5,
+            1
+          ],
+          [
+            5,
+            5
+          ],
+          [
+            1,
+            5
+          ],
+          [
+            1,
+            1
+          ]
+        ]
+      ]
+    },
+    "second": {
+      "type": "Polygon",
+      "coordinates": [
+        [
+          [
+            2,
+            2
+          ],
+          [
+            3,
+            2
+          ],
+          [
+            3,
+            3
+          ],
+          [
+            2,
+            3
+          ]
+        ]
+      ]
+    },
+    "expected": true
+  }
+]
