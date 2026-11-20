@@ -4,7 +4,7 @@ $projectRoot = Split-Path -Parent $PSScriptRoot
 $privateDirectory = Join-Path $projectRoot '.tmp/supabase-demo'
 $configFile = Join-Path $privateDirectory 'connection-private.json'
 
-Write-Host 'Enter details for the NEW empty Supabase demo project only.'
+Write-Host 'Enter connection details for the EXISTING Supabase project whose records the team will share.'
 Write-Host 'Copy Host and User from Connect > Session pooler.'
 $demoHost = (Read-Host 'Host').Trim()
 $demoUser = (Read-Host 'User (postgres.PROJECT_REF)').Trim()
@@ -14,7 +14,7 @@ if ($demoHost -notmatch '^[a-zA-Z0-9.-]+\.pooler\.supabase\.com$') {
 if ($demoUser -notmatch '^postgres\.[a-z0-9]+$') {
     throw 'Expected the full session-pooler user, including the project reference.'
 }
-$demoPassword = Read-Host 'NEW project database password (hidden)' -AsSecureString
+$demoPassword = Read-Host 'Supabase database password (hidden)' -AsSecureString
 $passwordPointer = [IntPtr]::Zero
 try {
     $passwordPointer = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($demoPassword)
@@ -32,7 +32,7 @@ try {
     New-Item -ItemType Directory -Path $privateDirectory -Force | Out-Null
     $privateConfig | ConvertTo-Json | Set-Content -LiteralPath $configFile -Encoding UTF8
     Write-Host 'Saved privately under .tmp/supabase-demo (excluded from Git and source ZIP).'
-    Write-Host 'No database connection or changes were made. Tell Codex: connection saved.'
+    Write-Host 'No database connection, restore, migration or data changes were made.'
     Write-Host 'Do not share this file or include .tmp when uploading your project.'
 } finally {
     if ($passwordPointer -ne [IntPtr]::Zero) {

@@ -4,11 +4,11 @@ $projectRoot = Split-Path -Parent $PSScriptRoot
 $privateDirectory = Join-Path $projectRoot '.tmp/supabase-demo'
 $configFile = Join-Path $privateDirectory 'storage-private.json'
 $projectConfigFile = Join-Path $privateDirectory 'connection-private.json'
-if (-not (Test-Path -LiteralPath $projectConfigFile)) { throw 'Save the new project database connection first.' }
+if (-not (Test-Path -LiteralPath $projectConfigFile)) { throw 'Save the shared project database connection first.' }
 $projectConfig = Get-Content -LiteralPath $projectConfigFile -Raw | ConvertFrom-Json
 $projectRef = $projectConfig.user -replace '^postgres\.', ''
-Write-Host 'Use Storage > S3 connection settings for the confirmed new project.'
-Write-Host 'Generate S3 keys specifically for this private document bucket.'
+Write-Host 'Use Storage > S3 connection settings for the SAME existing Supabase project.'
+Write-Host 'Use the team-approved S3 credentials for its private document bucket.'
 function Read-ClipboardValue([string]$label) {
     Write-Host "Copy $label in Supabase, then return here and press Enter."
     [void](Read-Host "Press Enter after copying $label")
@@ -42,7 +42,7 @@ function Read-ClipboardValue([string]$label) {
 }
 $endpoint = (Read-ClipboardValue 'the S3 endpoint URL').TrimEnd('/')
 $region = Read-ClipboardValue 'the S3 region'
-$accessKey = Read-ClipboardValue 'the NEW S3 access key ID'
+$accessKey = Read-ClipboardValue 'the S3 access key ID'
 $secret = $null
 $secretPointer = [IntPtr]::Zero
 try {
@@ -53,7 +53,7 @@ try {
     }
     if ([string]::IsNullOrWhiteSpace($region) -or $region -notmatch '^[a-z0-9-]+$') { throw 'Enter the region shown in Supabase.' }
     if ([string]::IsNullOrWhiteSpace($accessKey)) { throw 'S3 access key ID cannot be empty.' }
-    $plainSecret = Read-ClipboardValue 'the NEW S3 secret access key'
+    $plainSecret = Read-ClipboardValue 'the S3 secret access key'
     $secret = ConvertTo-SecureString $plainSecret -AsPlainText -Force
     $secretPointer = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($secret)
     $plainSecret = [Runtime.InteropServices.Marshal]::PtrToStringBSTR($secretPointer)

@@ -103,6 +103,60 @@ Frontend: <http://127.0.0.1:5173>. Backend health: <http://127.0.0.1:8000/health
 Use the existing project accounts. The handoff guide explains how database
 records and uploaded documents are preserved.
 
+## Share the existing Supabase data across computers
+
+Use the same source version, existing Supabase project, and private document
+bucket on every computer. Install `backend/requirements.txt` into that computer's
+`backend/venv` and run `npm ci` in `frontend` first.
+
+On each computer, save its private configuration from the project root:
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\configure-supabase-demo.ps1
+powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\configure-supabase-storage.ps1
+```
+
+Copy Host and the complete User from the existing project's **Connect > Session
+pooler** settings. Enter the Supabase database password, then the matching
+Storage S3 endpoint, region and team-approved keys. These helpers save only local
+private configuration under the ignored `.tmp/supabase-demo/` folder. They do not
+create a Supabase project, restore data, run migrations, or upload documents.
+
+Check the shared connection:
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File .\START-SUPABASE.ps1 -CheckOnly
+```
+
+The check reads migration history, selected table counts, bucket privacy and
+document object-key metadata, then verifies S3 access with a HEAD request for one
+existing document (or the bucket if no documents exist). It refuses to start when
+migrations are pending, shared document references are missing, or S3 access fails.
+It does not download or verify file contents. A coordinator must separately back
+up and verify any database update or document transfer; each laptop must not
+restore its own database over the shared project.
+
+After the check reports `ready: true`, start the shared backend and the normal
+frontend in separate terminals:
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File .\START-SUPABASE.ps1
+```
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File .\START-FRONTEND.ps1
+```
+
+Open <http://127.0.0.1:5173>. Each local backend now uses the same cloud records and
+document bucket. Saved changes become available to the other computers when
+their pages fetch or refresh the data. Internet access is required. This does not
+copy local-only records or uploads into Supabase. The regular `START-BACKEND.ps1`
+continues to select the independent local handoff database. Shared-mode startup
+disables outgoing notification providers and never runs notification workers.
+
+Keep database passwords, S3 keys and the private configuration out of GitHub and
+frontend `VITE_*` variables.
+
 ## Verify changes
 
 From `backend/`, using a Python environment with `requirements-test.txt` installed:
