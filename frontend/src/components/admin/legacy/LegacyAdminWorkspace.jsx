@@ -5,11 +5,14 @@ import useMayorRecordArchive from '../../../hooks/useMayorRecordArchive.js';
 import { closedTransfer, visibleOfficeRecords } from '../../../utils/cmo/mayorArchive.js';
 import { toTitleCase } from '../../../utils/shared/titleCase.js';
 import NicheRecords from '../shared/NicheRecords.jsx';
+import { getAuthToken } from '../../../utils/shared/authSession.js';
+import NicheOccupantArchive from '../shared/NicheOccupantArchive.jsx';
+import useNicheOccupantArchive from '../../../hooks/useNicheOccupantArchive.js';
 import { isNicheInventoryChange } from '../../../utils/shared/inventory/nicheInventorySync.js';
 import '../cpdo/CPDOMobileMap.css';
 import NicheSectionSelector from '../cemetery/NicheSectionSelector.jsx';
 import DeferredPanelContent from '../shared/DeferredPanelContent.jsx';
-import CPDONotifications from '../cpdo/CPDONotifications.jsx';
+import MaintenanceNotifications from '../shared/MaintenanceNotifications.jsx';
 import CPDOSidebar from '../cpdo/CPDOSidebar.jsx';
 import StaffSidebar from '../cemetery/StaffSidebar.jsx';
 import './NicheDetails.css';
@@ -97,7 +100,9 @@ import {
   getProfile,
   updateUser,
   fetchColumbariums,
-  updateColumbarium,
+  saveNicheOccupants,
+  archiveNicheOccupants,
+  restoreNicheOccupants,
   transferColumbarium,
   createColumbarium,
   createColumbariumSection,
@@ -121,6 +126,7 @@ import DocumentCompletenessReview from '../mayor/DocumentCompletenessReview.jsx'
 import ScheduleInterviewModal from '../mayor/ScheduleInterviewModal.jsx';
 import ApplicationsWorkspace, { ApplicationCard, ApplicationAppointment, ApplicationEmptyState, ApplicationTransferCard, ApplicationSelectionBar, ApplicationIcon } from '../mayor/ApplicationsWorkspace.jsx';
 import UserSettings from '../../UserSettings.jsx';
+import EmailVerificationPanel from '../../EmailVerificationPanel.jsx';
 import OfficeAuditLogs from '../shared/OfficeAuditLogs.jsx';
 import rawAnotherMapData from '../../../../anothermap.json';
 import { buildSavedSectionPlotFeatures, getSavedSectionStatusColor, legacyTwoSidedCorners, useFirstToFourthGridEdges } from '../../../utils/shared/maps/savedSectionLayout.js';
@@ -141,6 +147,8 @@ const planningPlotWeight = zoom => zoom >= 22 ? 0.65 : zoom >= 20 ? 0.3 : 0;
 const UNKNOWN_PLOT_COLOR = '#CBD5E1';
 
 const getRecordCemetery = analyticsCemetery;
+const isAssignedStatus = status => status === 'slot_assigned' || status === 'fully_approved';
+const isFinalizedApplication = app => isAssignedStatus(app.status) || app.status === 'completed';
 
 function belongsToCemeteryOrIsUnassigned(record, cemetery) {
   const recordCemetery = getRecordCemetery(record);
@@ -384,7 +392,7 @@ const getIcon = (id, panel) => {
  * dedicated admin modules. It deliberately owns its state per mounted office,
  * so switching offices cannot leak transient state between roles.
  */
-export function LegacyAdminWorkspace({ active, role, roleInfo: currentRoleInfo, onLogout, theme, onToggleTheme, onShowLanding, accountId, onAccountUpdate, appearance }) {
+export function LegacyAdminWorkspace({ active, role, roleInfo: currentRoleInfo, onLogout, theme, onToggleTheme, onShowLanding, accountId, account, onAccountUpdate, appearance }) {
   const appRole = normalizeAppRole(role);
   const basePanels = navConfigs[appRole] || navConfigs.staff || [];
   const panels = useMemo(() => {
@@ -487,11 +495,10 @@ export function LegacyAdminWorkspace({ active, role, roleInfo: currentRoleInfo, 
   const planningMapContainer = useRef(null);
   const planningBasemapTarget = useRef(null);
   const [approvedApps, setApprovedApps] = useState([]);
-  const [assignedApps, setAssignedApps] = useState([]);
   const [scheduledApps, setScheduledApps] = useState([]);
-  const [completedApps, setCompletedApps] = useState([]);
   const [cancelledApps, setCancelledApps] = useState([]);
   const [allBurialApplications, setAllBurialApplications] = useState([]);
+  const assignedApps = useMemo(() => allBurialApplications.filter(app => isAssignedStatus(app.status)), [allBurialApplications]);
   const [mayorApplicationsLoading, setMayorApplicationsLoading] = useState(true);
   const [mayorApplicationsError, setMayorApplicationsError] = useState('');
   const [mayorGravesReady, setMayorGravesReady] = useState(false);
@@ -519,7 +526,6 @@ export function LegacyAdminWorkspace({ active, role, roleInfo: currentRoleInfo, 
   const [archivedCancelledApps, setArchivedCancelledApps] = useState(() => JSON.parse(localStorage.getItem('gravetrak_archived_cancelled_apps') || '[]'));
   const [selectedCancelledApps, setSelectedCancelledApps] = useState([]);
   const [selectedPendingApps, setSelectedPendingApps] = useState([]);
-  const [clearedRecords, setClearedRecords] = useState(() => JSON.parse(localStorage.getItem('gravetrak_cleared_records') || '[]'));
   const [cancelledNotifs, setCancelledNotifs] = useState([]);
   const requestInbox = useCitizenRequests(active && isMayorRole);
   const mayorArchive = useMayorRecordArchive(active && isMayorRole);
@@ -533,8 +539,8 @@ export function LegacyAdminWorkspace({ active, role, roleInfo: currentRoleInfo, 
   const [appTab, setAppTab] = useState('pending');
   const [applicationPages, setApplicationPages] = useState({});
 
-  const allTransferRequests = supportMessages.filter(m => m.message && m.message.includes('TRANSFER PLOT REQUEST'));
-  const regularMessages = supportMessages.filter(m => !(m.message && m.message.includes('TRANSFER PLOT REQUEST')));
+  const allTransferRequests = useMemo(() => supportMessages.filter(m => m.message && m.message.includes('TRANSFER PLOT REQUEST')), [supportMessages]);
+  const regularMessages = useMemo(() => supportMessages.filter(m => !(m.message && m.message.includes('TRANSFER PLOT REQUEST'))), [supportMessages]);
   
   // States for the assignment modal
   const [pendingApps, setPendingApps] = useState([]);
@@ -583,6 +589,8 @@ export function LegacyAdminWorkspace({ active, role, roleInfo: currentRoleInfo, 
 
   // States for Columbarium Slot Modal
   const [isSlotModalOpen, setIsSlotModalOpen] = useState(false);
+  const [nicheRecordBusy, setNicheRecordBusy] = useState(false);
+  const nicheRecordPending = useRef(false);
   const [selectedSlotDetails, setSelectedSlotDetails] = useState(null);
   const [transferNote, setTransferNote] = useState('');
   const [isNicheTransferOpen, setIsNicheTransferOpen] = useState(false);
@@ -643,6 +651,11 @@ export function LegacyAdminWorkspace({ active, role, roleInfo: currentRoleInfo, 
   const [staffArchivedReportCount, setStaffArchivedReportCount] = useState(null);
   const [submittedReportTab, setSubmittedReportTab] = useState('pending');
   const [planningArchiveCategory, setPlanningArchiveCategory] = useState('sections');
+  const nicheArchiveVisible = (selectedPanel === 'panel-archive' && archiveTab === 'columbarium')
+    || (selectedPanel === 'panel-planning-archive' && planningArchiveCategory === 'columbarium');
+  const nicheArchive = useNicheOccupantArchive(active && (isStaffRole || isMayorRole || isPlanningRole), nicheArchiveVisible);
+  const clearedRecords = nicheArchive.rows;
+  const nicheArchiveCount = nicheArchive.loading || nicheArchive.error ? '' : ` (${clearedRecords.length})`;
   const [archivedPlanningSections, setArchivedPlanningSections] = useState([]);
   const [isPlanningArchiveLoading, setIsPlanningArchiveLoading] = useState(false);
   const [planningArchiveError, setPlanningArchiveError] = useState('');
@@ -1462,9 +1475,10 @@ const paginatedUsers = filteredUsers.slice((userPage - 1) * USER_PAGE_SIZE, user
     setConfirmDialog({ isOpen: true, title, message, isDestructive, onConfirm });
   }, []);
 
-  const loadApps = useCallback(() => {
-    return fetchBurialApplications()
+  const loadApps = useCallback((signal) => {
+    return fetchBurialApplications({ signal, view: isMayorRole ? 'workspace' : undefined })
       .then((data) => {
+        if (signal?.aborted) return;
         if (!Array.isArray(data)) throw new Error('Unexpected application records response.');
         setMayorApplicationsError('');
         if (Array.isArray(data)) {
@@ -1473,14 +1487,14 @@ const paginatedUsers = filteredUsers.slice((userPage - 1) * USER_PAGE_SIZE, user
           
           const mergedData = data.map(app => {
             // Approval/assignment/completion must come from the saved API record.
-            let st = app.status;
+            const st = String(app.status || 'pending').toLowerCase();
             let display = app.status_display || st;
             
             if (st === 'approved') display = 'Approved';
             else if (st === 'documents_complete') display = 'Ready for Scheduling';
             else if (st === 'rejected') display = 'Disapproved';
             else if (['scheduled', 'for_interview'].includes(st)) display = 'Scheduled';
-            else if (st === 'slot_assigned' || st === 'fully_approved') display = 'Approved & Assigned';
+            else if (isAssignedStatus(st)) display = 'Approved & Assigned';
             else if (st === 'completed') display = 'Completed';
             else if (st === 'action_required') display = 'Action Required';
             else if (['pending_review', 'pending', 'review'].includes(st.toLowerCase())) display = 'In Review';
@@ -1515,30 +1529,31 @@ const paginatedUsers = filteredUsers.slice((userPage - 1) * USER_PAGE_SIZE, user
           const pending = mergedData.filter(app => ['pending_review', 'action_required', 'pending', 'review'].includes((app.status || 'pending').toLowerCase()));
           const approved = mergedData.filter(app => ['approved', 'documents_complete'].includes((app.status || 'pending').toLowerCase()));
           const scheduled = mergedData.filter(app => ['scheduled', 'for_interview'].includes((app.status || 'pending').toLowerCase()));
-          const assigned = mergedData.filter(app => ['slot_assigned', 'fully_approved'].includes((app.status || 'pending').toLowerCase()));
-          const completed = mergedData.filter(app => app.status === 'completed');
           const archivedIds = isMayorRole ? [] : JSON.parse(localStorage.getItem('gravetrak_archived_cancelled_apps') || '[]').map(a => String(a.id));
           const cancelled = mergedData.filter(app => ['cancelled', 'rejected'].includes((app.status || 'pending').toLowerCase()) && !archivedIds.includes(String(app.id)));
           setPendingApps(pending);
           setApprovedApps(approved);
           setScheduledApps(scheduled);
-          setAssignedApps(assigned);
-          setCompletedApps(completed);
           setCancelledApps(cancelled);
           setCancelledNotifs(mergedData.filter(app => app.status === 'cancelled').map(app => ({
             id: app.id, appId: app.application_id, name: app.deceased_name, reason: app.cancellation_reason, date: app.cancelled_at,
           })));
         }
       })
-      .catch(err => { console.error(err); setMayorApplicationsError('Application records could not be loaded. Refresh to retry.'); })
-      .finally(() => setMayorApplicationsLoading(false));
+      .catch(err => { if (!signal?.aborted) { console.error(err); setMayorApplicationsError('Application records could not be loaded. Refresh to retry.'); } })
+      .finally(() => { if (!signal?.aborted) setMayorApplicationsLoading(false); });
   }, [isMayorRole]);
 
   useEffect(() => {
     if (!active || !isMayorRole) return;
-    const refresh = () => { if (!document.hidden) loadApps(); };
-    const timer = setInterval(refresh, 15000);
-    return () => clearInterval(timer);
+    const controller = new AbortController();
+    let timer;
+    const refresh = async () => {
+      if (!document.hidden) await loadApps(controller.signal);
+      if (!controller.signal.aborted) timer = setTimeout(refresh, 15000);
+    };
+    refresh();
+    return () => { controller.abort(); clearTimeout(timer); };
   }, [active, isMayorRole, loadApps]);
 
   // One-Time Auto Reset of Data for Fresh Start with new Date Fields
@@ -1546,7 +1561,6 @@ const paginatedUsers = filteredUsers.slice((userPage - 1) * USER_PAGE_SIZE, user
     if (!localStorage.getItem('gravetrak_v3_reset_cache')) {
       localStorage.removeItem('gravetrak_columbarium');
       localStorage.removeItem('gravetrak_assigned_apps');
-      localStorage.removeItem('gravetrak_cleared_records');
       localStorage.removeItem('gravetrak_cancelled_notifs');
       localStorage.removeItem('gravetrak_support_messages');
       localStorage.removeItem('gravetrak_archived_reports');
@@ -1585,7 +1599,7 @@ const paginatedUsers = filteredUsers.slice((userPage - 1) * USER_PAGE_SIZE, user
       setApplicationSearch(officeSearchQuery.trim());
       setSelectedPanel('panel-approvals');
       const applicationStatus = String(applicationMatch.status || '').toLowerCase();
-      setAppTab(['completed', 'slot_assigned', 'fully_approved'].includes(applicationStatus)
+      setAppTab(isFinalizedApplication(applicationMatch)
         ? 'completed'
         : ['approved', 'documents_complete'].includes(applicationStatus)
         ? 'approved'
@@ -2002,7 +2016,7 @@ const paginatedUsers = filteredUsers.slice((userPage - 1) * USER_PAGE_SIZE, user
         });
     }
 
-    loadApps();
+    if (!isMayorRole) loadApps();
 
     fetchColumbariums()
       .then(data => {
@@ -3564,7 +3578,8 @@ const paginatedUsers = filteredUsers.slice((userPage - 1) * USER_PAGE_SIZE, user
       showToast('This niche is under maintenance. CPDO must complete maintenance before occupant changes.', 'error');
       return;
     }
-    setSelectedSlotDetails({ id: slotId, floor, col: slot, slot_index: columbariumSlots.find(item => item.id === slotId)?.slot_index || 1, status, name, section: sec, cemeteryMap: cemeteryMap || activeColumbariumMap, burial_verification: columbariumSlots.find(item => item.id === slotId)?.burial_verification });
+    const savedSlot = columbariumSlots.find(item => item.id === slotId);
+    setSelectedSlotDetails(savedSlot || { id: slotId, floor, col: slot, slot_index: 1, status, name, section: sec, cemeteryMap: cemeteryMap || activeColumbariumMap });
     setTransferNote('');
     setIsNicheTransferOpen(false);
     setIsSlotModalOpen(true);
@@ -4102,17 +4117,93 @@ const paginatedUsers = filteredUsers.slice((userPage - 1) * USER_PAGE_SIZE, user
     setManualAssignDOD('');
   };
 
-  const handleSaveSlotName = async () => {
-    if (!editSlotName.trim()) {
-      showToast("Name cannot be empty.", "error");
+  const runNicheMutation = async (request, onSaved) => {
+    if (nicheRecordPending.current) return;
+    nicheRecordPending.current = true;
+    setNicheRecordBusy(true);
+    try {
+      const result = await request();
+      const [saved] = processSlots([result.niche || result]);
+      setColumbariumSlots(current => current.map(slot => slot.id === saved.id ? saved : slot));
+      setSelectedSlotDetails(current => current?.id === saved.id ? saved : current);
+      if (result.archive) nicheArchive.refresh();
+      onSaved(saved);
+    } catch (error) {
+      showToast(error.message, 'error');
+      if (error.status === 409 || error.status === 404) {
+        nicheArchive.refresh();
+        void refreshNicheRecords().catch(() => {});
+      }
+    } finally {
+      nicheRecordPending.current = false;
+      setNicheRecordBusy(false);
+    }
+  };
+
+  const saveSelectedNiche = (slot, name, onSaved) => {
+    if (!slot.updated_at) {
+      showToast('Reload Niche Records before making changes to this niche.', 'error');
       return;
     }
-    try { await updateColumbarium(selectedSlotDetails.id, { name: editSlotName.trim() }); } catch(e) {}
-    setColumbariumSlots(current => current.map(s => 
-          s.id === selectedSlotDetails.id ? { ...s, name: editSlotName.trim() } : s
-    ));
-    setSelectedSlotDetails(prev => ({ ...prev, name: editSlotName.trim() }));
-    setIsEditingSlotName(false);
+    return runNicheMutation(() => saveNicheOccupants(slot, name), onSaved);
+  };
+
+  const handleSaveSlotName = () => {
+    const name = editSlotName.trim();
+    if (!name) {
+      showToast('Enter at least one occupant name.', 'error');
+      return;
+    }
+    void saveSelectedNiche(selectedSlotDetails, name, () => {
+      setIsEditingSlotName(false);
+      showToast('Occupant names saved.');
+    });
+  };
+
+  const handleSaveManualOccupant = () => {
+    if (!manualAssignFirstName.trim() || !manualAssignLastName.trim()) {
+      showToast('Please enter both first and last name.', 'error');
+      return;
+    }
+    const slot = selectedSlotDetails;
+    const fullName = [manualAssignFirstName, manualAssignMI, manualAssignLastName, manualAssignSuffix]
+      .map(part => part.trim()).filter(Boolean).join(' ').replace(/\s+/g, ' ');
+    const birth = manualAssignDOB ? new Date(manualAssignDOB).toLocaleDateString() : '?';
+    const death = manualAssignDOD ? new Date(manualAssignDOD).toLocaleDateString() : '?';
+    const newEntry = manualAssignDOB || manualAssignDOD ? `${fullName} (${birth} - ${death})` : fullName;
+    const adding = slot.status === 'occupied';
+    const name = adding && slot.name ? `${slot.name}, ${newEntry}` : newEntry;
+    const verb = adding ? 'Add' : 'Assign';
+    showConfirm(`${verb} Occupant`, `${verb} ${fullName} to niche ${slot.id}?`, () => {
+      void saveSelectedNiche(slot, name, () => {
+        setIsManualAssignOpen(false);
+        if (!adding) setIsSlotModalOpen(false);
+        showToast(adding ? `Added ${fullName} to ${slot.id}.` : `Assigned ${fullName} to ${slot.id}.`);
+      });
+    }, false);
+  };
+
+  const handleArchiveNiche = () => {
+    const slot = selectedSlotDetails;
+    if (!slot.updated_at) {
+      showToast('Reload Niche Records before archiving this niche.', 'error');
+      return;
+    }
+    const reason = transferNote.trim();
+    showConfirm('Archive niche occupants', `Archive the occupants of ${slot.id} and make the niche available?`, () => {
+      void runNicheMutation(() => archiveNicheOccupants(slot, reason), () => {
+        setIsSlotModalOpen(false);
+        showToast('Occupants archived and niche cleared.');
+      });
+    });
+  };
+
+  const handleRestoreNiche = record => {
+    showConfirm('Restore niche occupants', `Restore ${record.name} to ${record.niche_id}?`, () => {
+      void runNicheMutation(() => restoreNicheOccupants(record.id), () => {
+        showToast(`Record restored to ${record.niche_id} for burial verification.`);
+      });
+    }, false);
   };
 
   const handleEditGrave = (grave) => {
@@ -4134,7 +4225,7 @@ const paginatedUsers = filteredUsers.slice((userPage - 1) * USER_PAGE_SIZE, user
   };
 
   const handleApproveApplication = async (id) => {
-    const token = localStorage.getItem('authToken') || localStorage.getItem('token') || '';
+    const token = getAuthToken();
     try {
       const res = await fetch(`${API_BASE}/burial-applications/${id}/approve/`, {
         method: 'POST',
@@ -4164,7 +4255,7 @@ const paginatedUsers = filteredUsers.slice((userPage - 1) * USER_PAGE_SIZE, user
   };
 
   const handleDisapproveApplication = async (id) => {
-    const token = localStorage.getItem('authToken') || localStorage.getItem('token') || '';
+    const token = getAuthToken();
     try {
       const res = await fetch(`${API_BASE}/burial-applications/${id}/reject/`, {
         method: 'POST',
@@ -4205,7 +4296,7 @@ const paginatedUsers = filteredUsers.slice((userPage - 1) * USER_PAGE_SIZE, user
       selectedAppForInterview.interview_info?.id &&
       selectedAppForInterview.interview_info?.status !== 'cancelled'
     );
-    const token = localStorage.getItem('authToken') || localStorage.getItem('token') || '';
+    const token = getAuthToken();
     let scheduleResult;
     try {
       const payload = {
@@ -4328,7 +4419,7 @@ const paginatedUsers = filteredUsers.slice((userPage - 1) * USER_PAGE_SIZE, user
   const executeAutoAssign = async () => {
     if (!assignConfirmData) return;
     const { app, type, slotToAssign } = assignConfirmData;
-    const token = localStorage.getItem('authToken') || localStorage.getItem('token') || '';
+    const token = getAuthToken();
     try {
       if (type === 'columbarium') {
         const freshSlots = processSlots(await fetchColumbariums());
@@ -4358,9 +4449,7 @@ const paginatedUsers = filteredUsers.slice((userPage - 1) * USER_PAGE_SIZE, user
       setPendingApps(current => current.filter(a => String(a.id) !== String(app.id)));
       setApprovedApps(current => current.filter(a => String(a.id) !== String(app.id)));
       setScheduledApps(current => current.filter(a => String(a.id) !== String(app.id)));
-      setAssignedApps(current => [savedApp, ...current.filter(a => String(a.id) !== String(app.id))]);
-      setCompletedApps(current => [savedApp, ...current.filter(a => String(a.id) !== String(app.id))]);
-      setAllBurialApplications(current => current.map(a => String(a.id) === String(app.id) ? savedApp : a));
+      setAllBurialApplications(current => [savedApp, ...current.filter(a => String(a.id) !== String(app.id))]);
       // Retire only this application's stale browser override after a confirmed save.
       try {
         const localStatuses = JSON.parse(localStorage.getItem('gravetrak_demo_statuses') || '{}');
@@ -4524,9 +4613,9 @@ const paginatedUsers = filteredUsers.slice((userPage - 1) * USER_PAGE_SIZE, user
     if (clearedRecords.length === 0) {
       csvString += 'No archived columbarium records.\n';
     } else {
-      csvString += ['Archive Date', 'Slot ID', 'Occupant Name', 'Transfer Note'].join(',') + '\n';
+      csvString += ['Archive Date', 'Slot ID', 'Occupant Name', 'Archive Reason'].join(',') + '\n';
       clearedRecords.forEach(rec => {
-        csvString += [escapeCsv(new Date(rec.id).toLocaleString()), escapeCsv(rec.slotId), escapeCsv(rec.name), escapeCsv(rec.note)].join(',') + '\n';
+        csvString += [escapeCsv(new Date(rec.archived_at).toLocaleString()), escapeCsv(rec.niche_id), escapeCsv(rec.name), escapeCsv(rec.reason)].join(',') + '\n';
       });
     }
     csvString += '\n\n';
@@ -4594,10 +4683,6 @@ const paginatedUsers = filteredUsers.slice((userPage - 1) * USER_PAGE_SIZE, user
   const mayorAssignedApps = useMemo(
     () => assignedApps.filter(app => getRecordCemetery(app) === activeMayorCemetery),
     [assignedApps, activeMayorCemetery]
-  );
-  const mayorCompletedApps = useMemo(
-    () => completedApps.filter(app => getRecordCemetery(app) === activeMayorCemetery),
-    [completedApps, activeMayorCemetery]
   );
   const mayorCancelledApps = useMemo(
     () => cancelledApps.filter(app => getRecordCemetery(app) === activeMayorCemetery),
@@ -4753,7 +4838,7 @@ const paginatedUsers = filteredUsers.slice((userPage - 1) * USER_PAGE_SIZE, user
   };
 
   const mayorStatCards = [
-    { id: 'applications', tone: 'blue', label: 'Total Applications', value: mayorApplications.length.toString(), note: 'Assigned to this cemetery; unassigned shown separately', accent: 'var(--accent)' },
+    { id: 'applications', tone: 'blue', label: 'Cemetery Applications', value: mayorApplications.length.toLocaleString(), note: 'Applications assigned to the selected cemetery', accent: 'var(--accent)' },
     { id: 'pending', tone: 'amber', label: 'Pending Reviews', value: mayorApplicationsLoading ? '…' : mayorApplicationsError ? '—' : officePendingApps.length.toString(), note: 'Office-wide queue, including unassigned applications', accent: 'var(--amber)' },
     { id: 'approval', tone: 'violet', label: 'Average Approval Time', value: formatElapsedDuration(mayorProcessingMetrics.averageApproval.averageMs), note: mayorProcessingMetrics.averageApproval.count ? `Submission to approval · ${mayorProcessingMetrics.averageApproval.count} timed application${mayorProcessingMetrics.averageApproval.count === 1 ? '' : 's'}` : 'No valid approval timing recorded yet', accent: 'var(--violet)' },
     { id: 'available', tone: 'blue', label: 'Available Capacity', value: overallCapacity.available.toLocaleString(), note: 'Ground plots and niches', accent: 'var(--emerald)' },
@@ -4879,17 +4964,19 @@ Date: ${new Date().toLocaleString()}`;
     });
   };
 
-  const filteredPendingApps = selectApplicationList(pendingApps, applicationSearch, applicationFilters);
-  const filteredApprovedApps = selectApplicationList(approvedApps, applicationSearch, applicationFilters);
-  const filteredScheduledApps = selectApplicationList(scheduledApps, applicationSearch, applicationFilters);
-  const filteredCompletedApps = selectApplicationList(visibleOfficeRecords(completedApps, mayorArchive.rows, 'application'), applicationSearch, applicationFilters);
-  const filteredCancelledApps = selectApplicationList(visibleOfficeRecords(cancelledApps, mayorArchive.rows, 'application'), applicationSearch, applicationFilters);
-  const filteredAllTransferRequests = selectApplicationList(visibleOfficeRecords(transferRecordView === 'closed' ? closedTransferRequests : allTransferRequests, mayorArchive.rows, 'transfer'), applicationSearch, applicationFilters);
+  const filteredPendingApps = useMemo(() => selectApplicationList(pendingApps, applicationSearch, applicationFilters), [pendingApps, applicationSearch, applicationFilters]);
+  const filteredApprovedApps = useMemo(() => selectApplicationList(approvedApps, applicationSearch, applicationFilters), [approvedApps, applicationSearch, applicationFilters]);
+  const filteredScheduledApps = useMemo(() => selectApplicationList(scheduledApps, applicationSearch, applicationFilters), [scheduledApps, applicationSearch, applicationFilters]);
+  const finalizedApps = useMemo(() => visibleOfficeRecords(allBurialApplications.filter(isFinalizedApplication), mayorArchive.rows, 'application'), [allBurialApplications, mayorArchive.rows]);
+  const finalizedCompleted = finalizedApps.filter(app => app.status === 'completed').length;
+  const filteredFinalizedApps = useMemo(() => selectApplicationList(finalizedApps, applicationSearch, applicationFilters), [finalizedApps, applicationSearch, applicationFilters]);
+  const filteredCancelledApps = useMemo(() => selectApplicationList(visibleOfficeRecords(cancelledApps, mayorArchive.rows, 'application'), applicationSearch, applicationFilters), [cancelledApps, mayorArchive.rows, applicationSearch, applicationFilters]);
+  const filteredAllTransferRequests = useMemo(() => selectApplicationList(visibleOfficeRecords(transferRecordView === 'closed' ? closedTransferRequests : allTransferRequests, mayorArchive.rows, 'transfer'), applicationSearch, applicationFilters), [transferRecordView, closedTransferRequests, allTransferRequests, mayorArchive.rows, applicationSearch, applicationFilters]);
   const applicationsByTab = {
     pending: filteredPendingApps,
     approved: filteredApprovedApps,
     scheduled: filteredScheduledApps,
-    completed: filteredCompletedApps,
+    completed: filteredFinalizedApps,
     cancelled: filteredCancelledApps,
     transfer: filteredAllTransferRequests,
   };
@@ -4929,9 +5016,9 @@ Date: ${new Date().toLocaleString()}`;
     })),
     ...clearedRecords.map(record => ({
       id: 'cleared-' + record.id, kind: 'cleared', record,
-      title: 'Record Removed',
-      message: (record.name || 'An occupant') + ' was removed from ' + record.slotId + '. The record is available in the archive.',
-      action: 'View archive',
+      title: 'Niche record archived',
+      message: record.name + ' was archived from ' + record.niche_id + '.',
+      date: record.archived_at, action: 'View archive',
     })),
     ...cancelledNotifs.map(record => ({
       id: 'cancelled-' + record.id, kind: 'cancelled', record,
@@ -5863,7 +5950,7 @@ Date: ${new Date().toLocaleString()}`;
           </div>
         </div>
       )}
-      <div className={'app-topbar' + (isMayorRole ? ' mayor-topbar' : '')}>
+      <div className={`app-topbar${isMayorRole ? ' mayor-topbar' : ''}${isStaffRole || isPlanningRole ? ' maintenance-topbar' : ''}`}>
         <div className="topbar-brand" style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
           <div 
             className="admin-hamburger" 
@@ -5916,8 +6003,7 @@ Date: ${new Date().toLocaleString()}`;
           ) : (<input type="text" placeholder={role === 'planning' ? "Search graves and records\u2026" : "Search graves, records, applications\u2026"} />)}
         </div>}
         <div className="topbar-actions">
-          {isStaffRole && <button type="button" className="maintenance-notification-button" onClick={() => setSelectedPanel('panel-maintenance')}>Maintenance{maintenance.updates.length ? ` · ${maintenance.updates.length} new` : ''}</button>}
-          {isPlanningRole && <CPDONotifications open={notifOpen} onToggle={() => { setNotifOpen(value => !value); setInboxOpen(false); setProfileOpen(false); }} onClose={() => setNotifOpen(false)} data={maintenance}
+          {(isStaffRole || isPlanningRole) && <MaintenanceNotifications open={notifOpen} onToggle={() => { setNotifOpen(value => !value); setInboxOpen(false); setProfileOpen(false); }} onClose={() => setNotifOpen(false)} data={maintenance}
             onViewAll={() => { setSelectedPanel('panel-maintenance'); setNotifOpen(false); }}
             onOpen={notice => {
               const report = maintenance.rows.find(item => item.id === notice.report_id);
@@ -6444,7 +6530,10 @@ Date: ${new Date().toLocaleString()}`;
                 </div>
               </div>
               <div className="mayor-scope-note" style={{ marginBottom: 16, padding: '10px 14px', borderRadius: 'var(--radius)', border: '1px solid var(--border)', color: 'var(--text-secondary)', fontSize: 12 }}>
-                Cemetery analytics include only applications assigned to that cemetery. <strong>{unassignedMayorApplications.length} unassigned application{unassignedMayorApplications.length === 1 ? '' : 's'}</strong> are tracked separately in the trends. Review queues and interviews cover the entire office, including unassigned applications.
+                <div><strong>Finalized applications · Office-wide</strong>{mayorApplicationsError || mayorArchive.error ? ' · Unavailable'
+                  : mayorApplicationsLoading || mayorArchive.loading ? ' · Loading…'
+                    : ` · ${finalizedApps.length.toLocaleString()} total · ${finalizedCompleted.toLocaleString()} completed · ${(finalizedApps.length - finalizedCompleted).toLocaleString()} awaiting burial`}</div>
+                Cemetery totals use the selected cemetery. <strong>{unassignedMayorApplications.length} unassigned application{unassignedMayorApplications.length === 1 ? '' : 's'}</strong> appear under Unassigned in the trends.
                 <button type="button" className="btn btn-ghost btn-sm" style={{ marginLeft: 8 }} onClick={() => { changeApplicationSearch(''); changeApplicationFilters({ from: '', to: '' }); setSelectedPanel('panel-approvals'); setAppTab('pending'); }}>Review applications</button>
               </div>
               <MayorSummaryCards cards={mayorStatCards} />
@@ -6472,7 +6561,7 @@ Date: ${new Date().toLocaleString()}`;
                     <div style={{ display: 'grid', gridTemplateColumns: '1fr auto', gap: 12, alignItems: 'center', marginTop: 10 }}>
                       <div>
                         <div style={{ fontSize: 10, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '.5px' }}>Fastest from submission</div>
-                        <div style={{ fontSize: 24, fontWeight: 800, color: metric.color, marginTop: 3 }}>
+                        <div style={{ fontSize: 24, fontWeight: 800, color: 'var(--text-primary)', marginTop: 3 }}>
                           {metric.fastest ? formatElapsedDuration(metric.fastest.elapsedMs) : '—'}
                         </div>
                       </div>
@@ -6698,7 +6787,7 @@ Date: ${new Date().toLocaleString()}`;
               <ApplicationsWorkspace
                 stage={appTab} page={currentApplicationPage} counts={Object.fromEntries(Object.entries(applicationsByTab).map(([key, records]) => [key, records.length]))}
                 totalActive={pendingApps.length + approvedApps.length + scheduledApps.length}
-                totalFinalized={visibleOfficeRecords(completedApps, mayorArchive.rows, 'application').length}
+                totalFinalized={finalizedApps.length}
                 search={applicationSearch} filters={applicationFilters} onSearch={changeApplicationSearch}
                 onFilters={changeApplicationFilters} onStage={setAppTab}
                 loading={mayorApplicationsLoading} error={mayorApplicationsError}
@@ -6732,7 +6821,7 @@ Date: ${new Date().toLocaleString()}`;
                 {appTab === 'completed' && paginatedApplications.completed.map(app => <ApplicationCard key={app.id}
                   application={app} stage="completed" dateLabel={formatProcessingDate}
                   elapsedLabel={(start, end) => formatElapsedDuration(getElapsedMilliseconds(start, end))}
-                  footer={<button type="button" className="btn btn-ghost" disabled={archiveActionBusy || mayorArchive.busy || mayorArchive.loading || Boolean(mayorArchive.error)} onClick={() => archiveOfficeRows('application', [app.id])}>Archive application</button>}/>)}
+                  footer={app.status === 'completed' && <button type="button" className="btn btn-ghost" disabled={archiveActionBusy || mayorArchive.busy || mayorArchive.loading || Boolean(mayorArchive.error)} onClick={() => archiveOfficeRows('application', [app.id])}>Archive application</button>}/>)}
                 {appTab === 'cancelled' && filteredCancelledApps.length > 0 && <ApplicationSelectionBar
                   records={paginatedApplications.cancelled} selected={selectedCancelledApps} onChange={setSelectedCancelledApps}>
                   {selectedCancelledApps.length > 0 && <button type="button" className="btn btn-primary btn-sm" disabled={archiveActionBusy || mayorArchive.busy || mayorArchive.loading || Boolean(mayorArchive.error)} onClick={handleArchiveCancelledApps}>Move {selectedCancelledApps.length} to Archive</button>}
@@ -6905,7 +6994,7 @@ Date: ${new Date().toLocaleString()}`;
                 <select className="admin-select" value={planningArchiveCategory} onChange={e => setPlanningArchiveCategory(e.target.value)} style={{ minWidth: 220 }}>
                   <option value="sections">Zoning Sections ({archivedPlanningSections.length})</option>
                   <option value="plots">Plot Records (0)</option>
-                  <option value="columbarium">Niche Records ({clearedRecords.length})</option>
+                  <option value="columbarium">Niche Records{nicheArchiveCount}</option>
                 </select>
               </div>
 
@@ -6922,11 +7011,8 @@ Date: ${new Date().toLocaleString()}`;
                 <div style={{ padding: 28, textAlign: 'center', color: 'var(--text-muted)', background: 'var(--bg-card)', border: '1px solid var(--border)', borderRadius: 'var(--radius-lg)' }}>No archived plot records. Plot Records currently have no destructive delete action; occupied and assigned grave data remains protected.</div>
               )}
 
-              {planningArchiveCategory === 'columbarium' && (
-                <div style={{ display: 'grid', gap: 14 }}>
-                  {clearedRecords.length === 0 && <div style={{ padding: 28, textAlign: 'center', color: 'var(--text-muted)', background: 'var(--bg-card)', border: '1px solid var(--border)', borderRadius: 'var(--radius-lg)' }}>No archived columbarium records.</div>}
-                  {clearedRecords.map(record => <div key={record.id} style={{ padding: 18, background: 'var(--bg-card)', border: '1px solid var(--border)', borderRadius: 'var(--radius-lg)', display: 'flex', justifyContent: 'space-between', gap: 18, alignItems: 'center' }}><div><div style={{ fontSize: 14, fontWeight: 800 }}>{record.name}</div><div style={{ marginTop: 5, fontSize: 12, color: 'var(--text-secondary)' }}>Previous slot: {record.slotId}</div>{record.note && <div style={{ marginTop: 4, fontSize: 11, color: 'var(--text-muted)' }}>{record.note}</div>}</div><button className="btn btn-sm btn-primary" onClick={() => { const slot = columbariumSlots.find(item => item.id === record.slotId); if (!slot || slot.status !== 'available') { showToast(`Cannot restore. Slot ${record.slotId} is currently occupied.`, 'error'); return; } setColumbariumSlots(current => current.map(item => item.id === record.slotId ? { ...item, status: 'occupied', name: record.name } : item)); const updated = clearedRecords.filter(item => item.id !== record.id); setClearedRecords(updated); localStorage.setItem('gravetrak_cleared_records', JSON.stringify(updated)); showToast(`Record for ${record.name} restored to ${record.slotId}.`); }}>Restore</button></div>)}
-                </div>
+              {selectedPanel === 'panel-planning-archive' && planningArchiveCategory === 'columbarium' && (
+                <NicheOccupantArchive {...nicheArchive} busy={nicheRecordBusy} onRestore={handleRestoreNiche} />
               )}
             </div>
           </div>
@@ -6942,51 +7028,13 @@ Date: ${new Date().toLocaleString()}`;
               </div>
               
               <div className="office-archive-tabs">
-                <button className={`btn btn-sm ${archiveTab === 'columbarium' ? 'btn-primary' : 'btn-ghost'}`} onClick={() => setArchiveTab('columbarium')}>Apartment Niches ({clearedRecords.length})</button>
+                <button className={`btn btn-sm ${archiveTab === 'columbarium' ? 'btn-primary' : 'btn-ghost'}`} onClick={() => setArchiveTab('columbarium')}>Apartment Niches{nicheArchiveCount}</button>
                 <button className={`btn btn-sm ${archiveTab === 'reports' ? 'btn-primary' : 'btn-ghost'}`} onClick={() => setArchiveTab('reports')}>Reports{isStaffRole ? staffArchivedReportCount !== null ? ` (${staffArchivedReportCount + archivedReports.length})` : '' : ` (${archivedReports.length})`}</button>
                 <button className={`btn btn-sm ${archiveTab === 'applications' ? 'btn-primary' : 'btn-ghost'}`} onClick={() => setArchiveTab('applications')}>{isMayorRole ? 'Applications & Transfers' : 'Applications'} ({isMayorRole ? mayorArchive.rows.length : archivedCancelledApps.length})</button>
               </div>
 
-              {archiveTab === 'columbarium' && (
-                <div style={{ display: 'grid', gap: 16 }}>
-                  {clearedRecords.length === 0 ? (
-                    <div style={{ padding: 20, textAlign: 'center', color: 'var(--text-muted)', background: 'rgba(255,255,255,.02)', borderRadius: 'var(--radius-lg)', border: '1px solid var(--border)' }}>No archived columbarium records.</div>
-                  ) : (
-                    clearedRecords.map(rec => (
-                      <div key={rec.id} style={{ padding: 16, background: 'var(--bg-card)', border: '1px solid var(--border)', borderRadius: 'var(--radius-lg)', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                        <div>
-                          <div style={{ fontSize: 14, fontWeight: 700, color: 'var(--text-primary)' }}>{rec.name}</div>
-                          <div style={{ fontSize: 12, color: 'var(--text-secondary)', marginTop: 4 }}>Removed from Slot: <span style={{ color: 'var(--text-primary)' }}>{rec.slotId}</span></div>
-                          {rec.note && <div style={{ fontSize: 12, color: 'var(--text-muted)', marginTop: 4 }}>Note: {rec.note}</div>}
-                        </div>
-                        <div style={{ display: 'flex', gap: 8 }}>
-                          <button className="btn btn-sm btn-ghost" onClick={() => {
-                            const slot = columbariumSlots.find(s => s.id === rec.slotId);
-                            if (slot && slot.status === 'available') {
-                              setColumbariumSlots(current => current.map(s => s.id === rec.slotId ? { ...s, status: 'occupied', name: rec.name } : s));
-                              const updated = clearedRecords.filter(r => r.id !== rec.id);
-                              setClearedRecords(updated);
-                              localStorage.setItem('gravetrak_cleared_records', JSON.stringify(updated));
-                              showToast(`Record for ${rec.name} restored to ${rec.slotId}.`);
-                              
-
-                            } else {
-                              showToast(`Cannot restore. Slot ${rec.slotId} is currently occupied.`, 'error');
-                            }
-                          }}>Restore</button>
-                          <button className="btn btn-sm btn-primary" style={{ background: 'var(--red)', borderColor: 'var(--red)' }} onClick={() => {
-                          showConfirm('Permanent Delete', 'Permanently delete this record? This cannot be undone.', () => {
-                              const updated = clearedRecords.filter(r => r.id !== rec.id);
-                              setClearedRecords(updated);
-                              localStorage.setItem('gravetrak_cleared_records', JSON.stringify(updated));
-                              showToast('Record permanently deleted.');
-                          });
-                          }}>Delete</button>
-                        </div>
-                      </div>
-                    ))
-                  )}
-                </div>
+              {selectedPanel === 'panel-archive' && archiveTab === 'columbarium' && (
+                <NicheOccupantArchive {...nicheArchive} busy={nicheRecordBusy} onRestore={handleRestoreNiche} />
               )}
 
               {isStaffRole && selectedPanel === 'panel-archive' && archiveTab === 'reports' && <ReportSubmissions role="staff" archiveOnly
@@ -7330,10 +7378,29 @@ Date: ${new Date().toLocaleString()}`;
                       {assignConfirmData.ruleDesc}
                     </div>
                   </div>
-                  <div style={{ fontSize: 13, color: 'var(--text-secondary)', marginBottom: 16, lineHeight: 1.5 }}>
-                    You are about to assign <strong>{assignConfirmData.slotToAssign.grave_id || assignConfirmData.slotToAssign.id}</strong> to <strong>{assignConfirmData.app.deceased_name}</strong>.
-                    <br/><br/>
-                    This action will update the cemetery map and columbarium records globally, marking the slot as occupied (red). Do you want to proceed?
+                  <div className="assignment-target-card" aria-label="Rule-selected burial location">
+                    <div className="assignment-target-kicker">Selected burial location</div>
+                    <div className="assignment-target-title">
+                      {assignConfirmData.type === 'columbarium'
+                        ? `${assignConfirmData.slotToAssign.section} · Floor ${assignConfirmData.slotToAssign.floor}`
+                        : `Grave Plot ${assignConfirmData.slotToAssign.grave_id || assignConfirmData.slotToAssign.id}`}
+                    </div>
+                    <div className="assignment-target-grid">
+                      <div><span>Section</span><strong>{assignConfirmData.slotToAssign.section || '—'}</strong></div>
+                      {assignConfirmData.type === 'columbarium' ? (
+                        <>
+                          <div><span>Floor</span><strong>{assignConfirmData.slotToAssign.floor}</strong></div>
+                          <div><span>Column</span><strong>{assignConfirmData.slotToAssign.col}</strong></div>
+                          <div><span>Slot</span><strong>{Number(assignConfirmData.slotToAssign.slot_index || 1) === 2 ? 'B' : 'A'}</strong></div>
+                        </>
+                      ) : (
+                        <div><span>Location</span><strong>{assignConfirmData.slotToAssign.location || 'Available plot'}</strong></div>
+                      )}
+                    </div>
+                    <div className="assignment-target-occupant">Assigning to <strong>{assignConfirmData.app.deceased_name}</strong></div>
+                  </div>
+                  <div className="assignment-target-note">
+                    Confirming will mark this selected location as occupied on the cemetery map and records.
                   </div>
                   <div style={{ display: 'flex', gap: 10, justifyContent: 'flex-end' }}>
                     <button className="btn btn-ghost" onClick={() => setIsAssignConfirmOpen(false)}>Cancel</button>
@@ -7408,11 +7475,11 @@ Date: ${new Date().toLocaleString()}`;
 
           {/* Columbarium Slot Modal */}
           {isSlotModalOpen && selectedSlotDetails && (
-            <div className="modal-overlay open" onClick={() => setIsSlotModalOpen(false)}>
+            <div className="modal-overlay open" onClick={() => { if (!nicheRecordBusy) setIsSlotModalOpen(false); }}>
               <div className="modal niche-detail-modal" role="dialog" aria-modal="true" aria-labelledby="niche-detail-title" onClick={e => e.stopPropagation()}>
                 <div className="modal-header">
                   <div><h2 className="modal-title" id="niche-detail-title">Niche Details</h2><p className="niche-detail-reference">{selectedSlotDetails.id}</p></div>
-                  <button className="modal-close" type="button" aria-label="Close niche details" onClick={() => setIsSlotModalOpen(false)}>×</button>
+                  <button className="modal-close" type="button" aria-label="Close niche details" disabled={nicheRecordBusy} onClick={() => setIsSlotModalOpen(false)}>×</button>
                 </div>
                 <div className="modal-body niche-detail-body">
                   <div className="niche-detail-summary">
@@ -7446,11 +7513,12 @@ Date: ${new Date().toLocaleString()}`;
                               type="text"
                               style={{ flex: 1, padding: '6px 10px', background: 'rgba(255,255,255,.04)', border: '1px solid var(--border)', borderRadius: 'var(--radius)', color: 'var(--text-primary)', fontSize: 13, outline: 'none' }}
                               value={editSlotName}
+                              maxLength={255}
                               onChange={(e) => setEditSlotName(e.target.value)}
                               placeholder="Separate names with commas"
                             />
-                            <button className="btn btn-xs btn-primary" onClick={handleSaveSlotName}>Save</button>
-                            <button className="btn btn-xs btn-ghost" onClick={() => setIsEditingSlotName(false)}>Cancel</button>
+                            <button className="btn btn-xs btn-primary" disabled={nicheRecordBusy} onClick={handleSaveSlotName}>Save</button>
+                            <button className="btn btn-xs btn-ghost" disabled={nicheRecordBusy} onClick={() => setIsEditingSlotName(false)}>Cancel</button>
                           </div>
                         )}
 
@@ -7501,34 +7569,7 @@ Date: ${new Date().toLocaleString()}`;
                             </div>
                             <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end' }}>
                               <button className="btn btn-ghost btn-sm" onClick={() => setIsManualAssignOpen(false)}>Cancel</button>
-                              <button className="btn btn-primary btn-sm" onClick={() => {
-                                if (!manualAssignFirstName.trim() || !manualAssignLastName.trim()) {
-                                  showToast('Please enter both first and last name.', 'error');
-                                  return;
-                                }
-                                const fullName = `${manualAssignFirstName.trim()} ${manualAssignMI.trim() ? manualAssignMI.trim() + ' ' : ''}${manualAssignLastName.trim()}${manualAssignSuffix.trim() ? ' ' + manualAssignSuffix.trim() : ''}`.replace(/\s+/g, ' ').trim();
-                                let dateStr = '';
-                                if (manualAssignDOB || manualAssignDOD) {
-                                  const b = manualAssignDOB ? new Date(manualAssignDOB).toLocaleDateString() : '?';
-                                  const d = manualAssignDOD ? new Date(manualAssignDOD).toLocaleDateString() : '?';
-                                  dateStr = ` (${b} - ${d})`;
-                                }
-                                const newEntry = `${fullName}${dateStr}`;
-                                const combinedNames = selectedSlotDetails.name ? `${selectedSlotDetails.name}, ${newEntry}` : newEntry;
-                                const numOccupants = combinedNames.split(',').length;
-                                
-                                showConfirm('Add Occupant', `Add ${fullName} to slot ${selectedSlotDetails.id}? (Total occupants: ${numOccupants})`, () => {
-                                  setColumbariumSlots(current => current.map(s => // Ensure cemeteryMap is used for unique ID
-                                    s.id === selectedSlotDetails.id ? { ...s, name: combinedNames } : s
-                                  ));
-                                  
-
-                                  
-                                  setSelectedSlotDetails(prev => ({ ...prev, name: combinedNames }));
-                                  setIsManualAssignOpen(false);
-                                  showToast(`Successfully added ${fullName} to ${selectedSlotDetails.id}.`);
-                                }, false);
-                              }}>Save Record</button>
+                              <button className="btn btn-primary btn-sm" disabled={nicheRecordBusy} onClick={handleSaveManualOccupant}>Save Record</button>
                             </div>
                           </div>
                         )}
@@ -7556,38 +7597,21 @@ Date: ${new Date().toLocaleString()}`;
                         </p>
                         <textarea
                           value={transferNote}
+                          maxLength={500}
                           onChange={(e) => setTransferNote(e.target.value)}
                           placeholder="Optional reason or reference for archiving this record"
                           style={{ width: '100%', minHeight: '80px', padding: 12, border: '1px solid var(--border)', borderRadius: 'var(--radius)', background: 'rgba(0,0,0,.1)', color: 'var(--text-primary)', font: 'inherit', resize: 'vertical', marginBottom: 16 }}
                         />
-                        <button 
+                        <button
                           className="btn btn-primary"
                           style={{ width: '100%', background: 'var(--red)', borderColor: 'var(--red)' }}
-                          onClick={() => {
-                            if (window.confirm(`Are you sure you want to remove ${selectedSlotDetails.name} from ${selectedSlotDetails.id}? The record will be moved to the Archive.`)) {
-                          try { updateColumbarium(selectedSlotDetails.id, { name: '', status: 'available' }); } catch(e) {}
-                              setColumbariumSlots(current => current.map(s => 
-                                s.id === selectedSlotDetails.id ? { ...s, status: 'available', name: '' } : s
-                              ));
-                              
-                              const newCleared = [{
-                                id: Date.now(),
-                                slotId: selectedSlotDetails.id,
-                                name: selectedSlotDetails.name,
-                                note: transferNote
-                              }, ...clearedRecords].slice(0, 10);
-                              setClearedRecords(newCleared);
-                              localStorage.setItem('gravetrak_cleared_records', JSON.stringify(newCleared));
-                              
-                              setIsSlotModalOpen(false);
-                              showToast(`Record archived. ${transferNote ? `Archive note saved.` : ''}`);
-                            }
-                          }}
+                          disabled={nicheRecordBusy}
+                          onClick={handleArchiveNiche}
                         >Archive All Occupants and Clear Slot</button>
                       </div>
                     </>
                   )}
-                  {selectedSlotDetails.status === 'available' && (
+                  {selectedSlotDetails.status === 'available' && !selectedSlotDetails.burial_verification && (
                     <>
                       {!isManualAssignOpen ? (
                         <div className="niche-detail-empty">
@@ -7641,32 +7665,7 @@ Date: ${new Date().toLocaleString()}`;
                           </div>
                           <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end' }}>
                             <button className="btn btn-ghost btn-sm" onClick={() => setIsManualAssignOpen(false)}>Cancel</button>
-                            <button className="btn btn-primary btn-sm" onClick={() => {
-                              if (!manualAssignFirstName.trim() || !manualAssignLastName.trim()) {
-                                showToast('Please enter both first and last name.', 'error');
-                                return;
-                              }
-                              const fullName = `${manualAssignFirstName.trim()} ${manualAssignMI.trim() ? manualAssignMI.trim() + ' ' : ''}${manualAssignLastName.trim()}${manualAssignSuffix.trim() ? ' ' + manualAssignSuffix.trim() : ''}`.replace(/\s+/g, ' ').trim();
-                              let dateStr = '';
-                              if (manualAssignDOB || manualAssignDOD) {
-                                const b = manualAssignDOB ? new Date(manualAssignDOB).toLocaleDateString() : '?';
-                                const d = manualAssignDOD ? new Date(manualAssignDOD).toLocaleDateString() : '?';
-                                dateStr = ` (${b} - ${d})`;
-                              }
-                              const newEntry = `${fullName}${dateStr}`;
-                          showConfirm('Manual Assignment', `Assign ${fullName} to slot ${selectedSlotDetails.id}?`, async () => {
-                            let savedSlot; try { savedSlot = await updateColumbarium(selectedSlotDetails.id, { name: newEntry, status: 'occupied' }); } catch(e) { showToast(e.message, 'error'); return; }
-                                setColumbariumSlots(current => current.map(s => // Ensure cemeteryMap is used for unique ID
-                                  s.id === selectedSlotDetails.id ? { ...s, ...savedSlot } : s
-                                ));
-                                
-
-                                
-                                setIsSlotModalOpen(false);
-                                setIsManualAssignOpen(false);
-                                showToast(`Successfully assigned ${fullName} to ${selectedSlotDetails.id}.`);
-                              }, false);
-                            }}>Save Record</button>
+                            <button className="btn btn-primary btn-sm" disabled={nicheRecordBusy} onClick={handleSaveManualOccupant}>Save Record</button>
                           </div>
                         </div>
                       )}
@@ -8063,6 +8062,14 @@ Date: ${new Date().toLocaleString()}`;
             <div className="scroll-panel">
               <div className="page-hdr"><div><div className="page-title">Settings</div><div className="page-sub">{role === 'staff' ? 'Account and personal preferences' : 'System preferences and controls'}</div></div></div>
               {role === 'staff' ? (selectedPanel === 'panel-settings' && <UserSettings accountId={accountId} onAccountUpdate={onAccountUpdate} appearance={appearance} onLogout={onLogout} onShowAuditLogs={() => setIsAuditLogsModalOpen(true)} screenId="screen-app" />) : <div className="admin-settings-content">
+                {selectedPanel === 'panel-settings' && account && (
+                  <section className="admin-settings-card office-recovery-email" aria-labelledby="office-recovery-email">
+                    <div className="admin-settings-card-heading"><div><h2 id="office-recovery-email">Account recovery</h2><p>{account.email || 'Add an email address to your account to set up recovery.'}</p></div></div>
+                    {account.email && <EmailVerificationPanel key={`${account.id}:${account.email}`} profile={account}
+                      recoveryOnly onVerified={onAccountUpdate}
+                      onStateChange={email_verification => onAccountUpdate({ id: account.id, email_verification })} />}
+                  </section>
+                )}
                 <section className="admin-settings-card" aria-labelledby="office-settings-cemetery">
                   <div className="admin-settings-card-heading"><div><h2 id="office-settings-cemetery">Cemetery Information</h2><p>Manage the office name and cemetery location.</p></div></div>
                   <div className="admin-settings-fields">

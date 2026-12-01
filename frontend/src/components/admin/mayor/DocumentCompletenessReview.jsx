@@ -66,6 +66,10 @@ export default function DocumentCompletenessReview({ application, onClose, onRev
       await onReview(doc, status, status === 'needs_correction' ? note.trim() : '');
       setCorrection(null);
       setDrafts(current => { const next = { ...current }; delete next[doc.id]; return next; });
+      if (status === 'complete') {
+        const nextItem = items[index + 1];
+        if (nextItem) setSelection(nextItem.key);
+      }
     } catch (failure) { setError(failure.message || 'Unable to save the review. Please try again.'); }
     finally { pending.current = false; setBusy(''); }
   }

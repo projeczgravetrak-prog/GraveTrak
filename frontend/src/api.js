@@ -1,10 +1,20 @@
 import { announceNicheInventoryChange } from './utils/shared/inventory/nicheInventorySync.js';
+import { getAuthToken as getToken, rotateAuthToken } from './utils/shared/authSession.js';
 import { announceCauseAnalyticsMutation } from './utils/cmo/causeAnalyticsUpdates.js';
 import { alignSectionFeature, sectionGeometryForSave } from './utils/shared/maps/sectionAlignment.js';
 import { alignPathwayCollection, pathwayGeometryForSave } from './utils/shared/maps/pathwayAlignment.js';
 // Connect directly to Django backend to prevent Vite proxy HTML fallback errors
 import { timedFetch } from './utils/shared/http.js';
 export const API_BASE = import.meta.env.DEV ? 'http://127.0.0.1:8000/api' : (import.meta.env.VITE_API_BASE || '/api');
+
+const NICHE_INVENTORY_CACHE_TTL = 30_000;
+let nicheInventoryCache = null;
+let nicheInventoryRequest = null;
+
+function clearNicheInventoryCache() {
+  nicheInventoryCache = null;
+  nicheInventoryRequest = null;
+}
 
 export const fetchSavedGraves = (signal) => apiFetch('/saved-graves/', { signal });
 export const fetchMaintenanceRequests = signal => apiFetch('/maintenance-requests/', { signal });
@@ -21,6 +31,7 @@ export const fetchOperationsReports = (signal) => apiFetch('/operations-reports/
 export const fetchNotificationLogs = (params, signal) => apiFetch(`/notification-logs/?${new URLSearchParams(params)}`, { signal });
 export const fetchOfficeAuditLogs = (page = 1, signal) => apiFetch(`/office-audit-logs/?page=${page}`, { signal });
 export const fetchCauseOfDeathAnalytics = (filters = {}, signal) => apiFetch(`/burial-applications/cause-of-death-analytics/?${new URLSearchParams(filters)}`, { signal, cache: 'no-store' });
+export const fetchCauseOfDeathForecast = (filters = {}, signal) => apiFetch(`/burial-applications/cause-of-death-forecast/?${new URLSearchParams(filters)}`, { signal, cache: 'no-store' });
 export const fetchMayorRecordArchives = signal => apiFetch('/mayor-record-archives/', { signal });
 export const archiveMayorRecords = (kind, ids, reason = '') => apiFetch('/mayor-record-archives/', { method: 'POST', body: JSON.stringify({ kind, ids, reason }) });
 export const restoreMayorRecord = id => apiFetch(`/mayor-record-archives/${id}/restore/`, { method: 'POST', body: '{}' });
@@ -41,16 +52,11 @@ export const restoreOperationsReport = id => apiFetch(`/operations-reports/${id}
 export const saveLovedOne = (data) => apiFetch('/saved-graves/', { method: 'POST', body: JSON.stringify(data) });
 export const removeLovedOne = (id) => apiFetch(`/saved-graves/${id}/`, { method: 'DELETE' });
 
-function getToken() {
-  return localStorage.getItem('authToken') || localStorage.getItem('token') || '';
-}
-
-async function apiFetch(path, options = {}) {
+async function apiFetch(path, { authToken: token = getToken(), ...options } = {}) {
   const headers = {
     ...(options.headers || {}),
   };
 
-  const token = getToken();
   if (token) {
     headers.Authorization = `Token ${token}`;
   }
@@ -64,6 +70,7 @@ async function apiFetch(path, options = {}) {
   try {
     const response = await timedFetch(url, {
       credentials: 'include',
+      ...(token ? { cache: 'no-store' } : {}),
       ...options,
       headers,
     });
@@ -93,6 +100,7 @@ async function apiFetch(path, options = {}) {
       throw new Error('The server returned an unexpected response. Please try again.');
     }
     if (options.method && !['GET', 'HEAD'].includes(options.method.toUpperCase()) && /^\/(columbariums|cemetery-sections|burial-records|burial-applications|maintenance-requests)(?:\/|\?)/.test(path)) {
+      if (/^\/columbariums(?:\/|\?)/.test(path)) clearNicheInventoryCache();
       announceNicheInventoryChange();
     }
     announceCauseAnalyticsMutation(path, options.method);
@@ -108,20 +116,30 @@ async function apiFetch(path, options = {}) {
 
 export function login(email, password) {
   return apiFetch('/login/', {
+    authToken: '',
     method: 'POST',
     body: JSON.stringify({ email, password }),
   });
 }
 
+export const requestPasswordReset = email => apiFetch('/password-reset/request/', {
+  authToken: '', method: 'POST', body: JSON.stringify({ email }),
+});
+
+export const confirmPasswordReset = payload => apiFetch('/password-reset/confirm/', {
+  authToken: '', method: 'POST', body: JSON.stringify(payload),
+});
+
 export function register(payload) {
   return apiFetch('/register/', {
+    authToken: '',
     method: 'POST',
     body: JSON.stringify(payload),
   });
 }
 
-export function logout() {
-  return apiFetch('/logout/', { method: 'POST' });
+export function logout(token) {
+  return apiFetch('/logout/', { method: 'POST', authToken: token });
 }
 
 export function getProfile(options = {}) {
@@ -141,9 +159,9 @@ export const requestEmailVerification = () => apiFetch('/profile/email-verificat
 export const confirmEmailVerification = code => apiFetch('/profile/email-verification/confirm/', { method: 'POST', body: JSON.stringify({ code }) });
 export const updatePreferences = payload => apiFetch('/profile/preferences/', { method: 'PATCH', body: JSON.stringify(payload) });
 export async function changePassword(payload) {
+  const token = getToken();
   const result = await apiFetch('/profile/change-password/', { method: 'POST', body: JSON.stringify(payload) });
-  localStorage.setItem('authToken', result.token);
-  localStorage.setItem('token', result.token);
+  rotateAuthToken(token, result.token);
   return result;
 }
 
@@ -218,8 +236,9 @@ export function submitBurialApplication(formData) {
   });
 }
 
-export function fetchBurialApplications(options = {}) {
-  return apiFetch('/burial-applications/', options);
+export function fetchBurialApplications({ view, ...options } = {}) {
+  const query = view ? `?${new URLSearchParams({ view })}` : '';
+  return apiFetch(`/burial-applications/${query}`, options);
 }
 
 export const fetchBurialRecords = (options = {}) => apiFetch('/burial-records/', options);
@@ -254,7 +273,24 @@ export function notifyApplicationIssue(id, message, idempotencyKey) {
 }
 
 export function fetchColumbariums(options = {}) {
-  return apiFetch('/columbariums/?scope=active', options);
+  if (options.signal) return apiFetch('/columbariums/?scope=active', options);
+  const now = Date.now();
+  if (nicheInventoryCache && nicheInventoryCache.expiresAt > now) {
+    return Promise.resolve(nicheInventoryCache.data);
+  }
+  if (nicheInventoryRequest) return nicheInventoryRequest;
+
+  nicheInventoryRequest = apiFetch('/columbariums/?scope=active', options)
+    .then(data => {
+      nicheInventoryCache = { data, expiresAt: Date.now() + NICHE_INVENTORY_CACHE_TTL };
+      nicheInventoryRequest = null;
+      return data;
+    })
+    .catch(error => {
+      nicheInventoryRequest = null;
+      throw error;
+    });
+  return nicheInventoryRequest;
 }
 
 export function reviewBurialDocument(id, verificationStatus, verificationRemarks = '') {
@@ -321,6 +357,24 @@ export function updateColumbarium(id, payload) {
     method: 'PATCH',
     body: JSON.stringify(payload),
   });
+}
+
+export const fetchNicheOccupantArchives = signal => apiFetch('/columbariums/occupant-archives/', { signal, cache: 'no-store' });
+
+export function saveNicheOccupants(niche, name) {
+  return apiFetch(`/columbariums/${encodeURIComponent(niche.id)}/save-occupants/`, {
+    method: 'POST', body: JSON.stringify({ name, expected_updated_at: niche.updated_at }),
+  });
+}
+
+export function archiveNicheOccupants(niche, reason) {
+  return apiFetch(`/columbariums/${encodeURIComponent(niche.id)}/archive-occupants/`, {
+    method: 'POST', body: JSON.stringify({ reason, expected_updated_at: niche.updated_at }),
+  });
+}
+
+export function restoreNicheOccupants(id) {
+  return apiFetch(`/columbariums/occupant-archives/${id}/restore/`, { method: 'POST' });
 }
 
 export function transferColumbarium(id, targetId) {

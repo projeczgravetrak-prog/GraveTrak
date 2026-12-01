@@ -113,9 +113,9 @@ test('application cards preserve infant age zero, full identity, selection and e
 
 test('finalized cards display only saved milestones and do not imply that a burial is already complete', () => {
   const f = fixture('ApplicationCard', { stage: 'completed', application: { ...app, status_display: 'Approved & Assigned', approved_at: '2026-11-15T08:00:00Z' } });
-  assert.match(f.html(), /Approved &amp; Assigned/); assert.match(f.html(), /After 2 days/); assert.match(f.html(), /Not yet confirmed/);
-  f.props.application = { ...f.props.application, completed_at: '2026-11-17T08:00:00Z' }; f.render();
-  assert.doesNotMatch(f.html(), /Not yet confirmed/); assert.match(f.html(), /2026-11-17T08:00:00Z/);
+  assert.match(f.html(), /Approved &amp; assigned/i); assert.match(f.html(), /After 2 days/); assert.match(f.html(), /Awaiting confirmation by Cemetery Staff/);
+  f.props.application = { ...f.props.application, status: 'completed', completed_at: '2026-11-17T08:00:00Z' }; f.render();
+  assert.doesNotMatch(f.html(), /Awaiting confirmation by Cemetery Staff/); assert.match(f.html(), /2026-11-17T08:00:00Z/);
 });
 
 test('closure reasons are shown completely and user text is escaped', () => {

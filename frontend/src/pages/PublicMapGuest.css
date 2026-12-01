@@ -9,12 +9,12 @@
   --visitor-shadow: 0 6px 24px #12354c14, 0 1px 4px #12354c0a;
 }
 [data-theme='dark'] #screen-public.is-guest {
-  --visitor-surface: #172633;
-  --visitor-soft: #213441;
-  --visitor-text: #eef5f9;
-  --visitor-muted: #b1c5d3;
-  --visitor-border: #354d5e;
-  --visitor-blue: #58baf0;
+  --visitor-surface: var(--bg-surface);
+  --visitor-soft: var(--bg-elevated);
+  --visitor-text: var(--text-primary);
+  --visitor-muted: var(--text-secondary);
+  --visitor-border: var(--border);
+  --visitor-blue: var(--text-accent);
   --visitor-shadow: 0 6px 24px #0003;
 }
 /* Match the citizen map's natural colors in light mode. */
@@ -81,7 +81,7 @@
 #screen-public.is-guest .landing-sidebar .landing-menu-item { display: flex; flex-direction: row; align-items: center; gap: 12px; width: 100%; padding: 12px 10px; margin: 0 0 5px; min-height: 60px; border: 1px solid transparent; border-radius: 12px; text-align: left; background: transparent; color: var(--visitor-text); font-family: inherit; }
 #screen-public.is-guest .landing-sidebar button.landing-menu-item:hover { background: var(--visitor-soft); border-color: var(--visitor-border); }
 #screen-public.is-guest .visitor-section-symbol { display: grid; place-items: center; flex: 0 0 37px; width: 37px; height: 37px; border-radius: 11px; background: #eaf4fb; color: #087bb5; font-size: 14px; font-weight: 700; }
-[data-theme='dark'] #screen-public.is-guest .visitor-section-symbol { background: #243f50; color: #7cc9f3; }
+[data-theme='dark'] #screen-public.is-guest .visitor-section-symbol { background: var(--bg-elevated); color: var(--text-accent); }
 #screen-public.is-guest .visitor-section-copy { flex: 1; min-width: 0; }
 #screen-public.is-guest .landing-sidebar .menu-label { font-size: 13px; line-height: 1.5; font-weight: 600; }
 #screen-public.is-guest .landing-sidebar .menu-sub { margin-top: 3px; font-size: 11px; line-height: 1.5; color: var(--visitor-muted); }

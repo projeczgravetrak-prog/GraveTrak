@@ -17,6 +17,7 @@ from api.shared.title_case import MODEL_TITLE_CASE_FIELDS
 from api.shared.title_case_serializers import TitleCaseInputMixin
 from api.shared.notifications import normalize_ph_mobile
 from api.shared.user_preferences import get_preferences
+from api.shared.office_audit import private_response
 
 User = get_user_model()
 
@@ -151,4 +152,4 @@ def change_password_view(request):
         # device signed in with the replacement; the former token is revoked.
         Token.objects.filter(user=user).delete()
         token = Token.objects.create(user=user)
-    return Response({'detail': 'Password updated.', 'token': token.key})
+    return private_response(Response({'detail': 'Password updated.', 'token': token.key}))

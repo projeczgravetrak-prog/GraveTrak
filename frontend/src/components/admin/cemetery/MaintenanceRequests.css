@@ -30,5 +30,4 @@
 .maintenance-empty { padding: 40px 20px; text-align: center; color: var(--text-secondary); }
 .maintenance-section-actions { display: flex; gap: 10px; flex-wrap: wrap; margin: 12px 0; }
 .niche-maintenance-indicator { font-size: 10px; color: #885d08; background: #fff4d9; padding: 3px 6px; border-radius: 5px; }
-.maintenance-notification-button { border: 1px solid var(--border); background: var(--bg-card); color: var(--text-primary); border-radius: 9px; padding: 8px 12px; cursor: pointer; font-size: 12px; }
 @media(max-width: 600px) { .maintenance-form { padding: 16px; } .maintenance-card { flex-wrap: wrap; padding: 15px; } .maintenance-filters { flex-direction: column; } .maintenance-filters select { max-width: none; } }

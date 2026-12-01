@@ -16,14 +16,6 @@ export default function Sidebar({ role = 'user', userInfo, isOpen, isMobile = fa
     ];
   }
   const info = userInfo || roleInfo[appRole] || roleInfo.user;
-  const descriptions = {
-    'loved-ones': 'Your saved resting places',
-    'user-dash': 'Your requests at a glance',
-    'burial-application': 'Start a burial request',
-    map: 'Find a place, plan your visit',
-    'application-tracking': 'Follow your request progress',
-    settings: 'Make this space yours',
-  };
   const mobileLabels = { 'loved-ones': 'Saved', 'user-dash': 'Home', 'burial-application': 'Apply', map: 'Map', 'application-tracking': 'Track' };
 
   const getIcon = (id, panel) => {
@@ -73,7 +65,7 @@ export default function Sidebar({ role = 'user', userInfo, isOpen, isMobile = fa
               <span className="nav-icon" style={{ display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
                 {getIcon(item.id, item.panel) || <span style={{ fontSize: '20px' }}>{item.ico || '📍'}</span>}
               </span>
-              <span className="citizen-nav-copy"><span className="nav-label" title={item.label}>{isMobile ? mobileLabels[item.id] || item.label : item.label}</span>{!isMobile && <span className="citizen-nav-description">{descriptions[item.id]}</span>}</span>
+              <span className="citizen-nav-copy"><span className="nav-label" title={item.label}>{isMobile ? mobileLabels[item.id] || item.label : item.label}</span></span>
             </div>
             {item.badge ? <span className="nav-badge" style={{ position: 'absolute', right: '16px', background: isActive ? '#fff' : 'var(--accent)', color: isActive ? 'var(--accent)' : '#fff', fontSize: '10px', padding: '3px 7px', borderRadius: '10px', fontWeight: 800 }}>{item.badge}</span> : null}
           </button>

@@ -28,7 +28,7 @@
         <tr><td style="padding:0 28px 24px;">
           <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="background-color:#edf7fd;border:1px solid #c6e5f7;border-radius:12px;">
             <tr><td align="center" style="padding:22px 12px;">
-              <p style="margin:0 0 10px;color:#40546d;font-size:11px;font-weight:bold;letter-spacing:1px;line-height:18px;">YOUR VERIFICATION CODE</p>
+              <p style="margin:0 0 10px;color:#40546d;font-size:11px;font-weight:bold;letter-spacing:1px;line-height:18px;">{% if password_reset %}YOUR PASSWORD RESET CODE{% else %}YOUR VERIFICATION CODE{% endif %}</p>
               <p style="margin:0;color:#075f8e;font-family:Consolas,'Courier New',monospace;font-size:32px;font-weight:bold;letter-spacing:5px;line-height:42px;">{{ code }}</p>
               <p style="margin:10px 0 0;color:#40546d;font-size:12px;line-height:20px;">Expires in 10 minutes &middot; Use once only</p>
             </td></tr>
@@ -45,14 +45,16 @@
           </table>
         </td></tr>
         {% endif %}
+        {% if not password_reset %}
         <tr><td style="padding:0 28px 28px;">
           <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0"><tr><td style="border-left:3px solid #168dca;padding:2px 0 2px 15px;">
             <p style="margin:0 0 5px;font-size:13px;line-height:20px;font-weight:bold;color:#182b43;">{% if verification %}Complete your verification{% else %}View your application{% endif %}</p>
             <p style="margin:0;font-size:13px;line-height:22px;color:#40546d;">{% if verification %}Open GraveTrak &rarr; Settings &rarr; Profile, then enter your latest code. Never share your code with anyone.{% else %}Sign in to GraveTrak and open Application Tracking for complete details and any next steps.{% endif %}</p>
           </td></tr></table>
         </td></tr>
+        {% endif %}
         <tr><td style="padding:20px 28px;background-color:#f7f9fc;border-top:1px solid #e2eaf3;border-radius:0 0 15px 15px;">
-          <p style="margin:0;font-size:12px;line-height:20px;color:#61748c;">{% if verification %}You received this email because a verification code was requested for your GraveTrak account. If you did not request it, you can ignore this email.{% else %}You received this email because email notifications are enabled for your GraveTrak account. Manage your preferences in Settings &rarr; Notifications.{% endif %}</p>
+          <p style="margin:0;font-size:12px;line-height:20px;color:#61748c;">{% if password_reset %}Keep this code private. GraveTrak staff will never ask you for it.{% elif verification %}You received this email because a verification code was requested for your GraveTrak account. If you did not request it, you can ignore this email.{% else %}You received this email because email notifications are enabled for your GraveTrak account. Manage your preferences in Settings &rarr; Notifications.{% endif %}</p>
         </td></tr>
       </table>
       <!--[if mso]></td></tr></table><![endif]-->

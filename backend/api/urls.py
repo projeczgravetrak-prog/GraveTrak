@@ -4,6 +4,7 @@ from api.citizen.saved_graves import SavedGraveViewSet
 from api.citizen.citizen_requests import CitizenRequestViewSet
 from api.shared.operations_reports import OperationsReportViewSet
 from api.shared.account_settings import preferences_view, change_password_view
+from api.shared.password_reset import confirm_password_reset, request_password_reset
 from api.offices.mayor.notification_logs import NotificationLogsView
 from api.shared.office_audit import OfficeAuditLogsView, OfficeAuditExportView
 from api.offices.cemetery.maintenance_reports import MaintenanceReportViewSet
@@ -60,6 +61,8 @@ urlpatterns = [
         name='api-cemetery-section-detail',
     ),
     path('login/', login_view, name='api-login'),
+    path('password-reset/request/', request_password_reset, name='api-password-reset-request'),
+    path('password-reset/confirm/', confirm_password_reset, name='api-password-reset-confirm'),
     path('logout/', logout_view, name='api-logout'),
     path('register/', register_view, name='api-register'),
     path('profile/', profile_view, name='api-profile'),

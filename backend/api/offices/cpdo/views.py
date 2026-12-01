@@ -10,13 +10,14 @@ from rest_framework.response import Response
 from api.models import ColumbariumSlot, Cemetery, CemeterySection, RetiredCemeterySection, CemeteryPathway, BurialPlot
 from api.offices.cpdo.serializers import ColumbariumSlotSerializer, CemeterySerializer, CemeterySectionSerializer, CemeteryPathwaySerializer, BurialPlotSerializer, BurialPlotDetailSerializer
 from api.offices.cpdo.gis_validation import point_in_polygon
+from api.offices.cpdo.niche_occupant_archive import NicheOccupantArchiveMixin
 from api.offices.cemetery.plot_maintenance import PlotMaintenanceMixin
 from api.offices.cemetery.burial_records import ProtectBurialRecordMixin
 from api.shared.inventory_visibility import active_niches, active_plots
 from api.shared.permissions import IsCPDOOrSuperAdmin, CanManagePlots
 
 
-class ColumbariumViewSet(NicheLayoutMixin, ProtectBurialRecordMixin, PlotMaintenanceMixin, viewsets.ModelViewSet):
+class ColumbariumViewSet(NicheLayoutMixin, NicheOccupantArchiveMixin, ProtectBurialRecordMixin, PlotMaintenanceMixin, viewsets.ModelViewSet):
     queryset = ColumbariumSlot.objects.select_related('burial_record').order_by('section', 'floor', 'col')
     serializer_class = ColumbariumSlotSerializer
     authentication_classes = [authentication.TokenAuthentication]
@@ -24,7 +25,10 @@ class ColumbariumViewSet(NicheLayoutMixin, ProtectBurialRecordMixin, PlotMainten
     def get_permissions(self):
         if self.action == 'stack_layout':
             return [CanConfigureNicheLayout()]
-        if self.action in ['create', 'update', 'partial_update', 'destroy', 'create_section', 'transfer', 'maintenance']:
+        if self.action in {
+            'create', 'update', 'partial_update', 'destroy', 'create_section', 'transfer', 'maintenance',
+            'save_occupants', 'occupant_archives', 'archive_occupants', 'restore_occupants',
+        }:
             return [CanManagePlots()]
         return [permissions.AllowAny()]
 
@@ -39,6 +43,29 @@ class ColumbariumViewSet(NicheLayoutMixin, ProtectBurialRecordMixin, PlotMainten
         if section_filter:
             queryset = queryset.filter(section=section_filter)
         return queryset
+
+    def list(self, request, *args, **kwargs):
+        """Return the niche inventory without constructing one model serializer per row.
+
+        The inventory screen reads every active niche at once for map and analytics
+        views.  A values projection preserves the public serializer shape while
+        avoiding the substantial DRF ModelSerializer overhead for large inventories.
+        Detail and write endpoints continue to use the normal serializer.
+        """
+        fields = (
+            'id', 'section', 'floor', 'col', 'slot_index', 'custom_layout',
+            'status', 'name', 'cemetery_map', 'maintenance_previous_status',
+            'maintenance_notes', 'created_at', 'updated_at',
+            'burial_record__verification',
+        )
+        rows = self.filter_queryset(self.get_queryset()).values(*fields)
+        return Response([
+            {
+                **{field: row[field] for field in fields if field != 'burial_record__verification'},
+                'burial_verification': row['burial_record__verification'],
+            }
+            for row in rows
+        ])
 
     @action(detail=True, methods=['post'], url_path='transfer')
     def transfer(self, request, pk=None):

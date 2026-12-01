@@ -19,7 +19,7 @@ User = get_user_model()
 
 class TitleCaseRulesTests(SimpleTestCase):
     def test_shared_examples_and_idempotence(self):
-        examples = json.loads((ROOT / 'frontend/src/utils/titleCase.examples.json').read_text(encoding='utf-8'))
+        examples = json.loads((ROOT / 'frontend/src/utils/shared/titleCase.examples.json').read_text(encoding='utf-8'))
         for original, kind, expected in examples:
             with self.subTest(original=original):
                 self.assertEqual(title_case(original, kind), expected)

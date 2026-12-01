@@ -100,14 +100,14 @@ export default function CauseOfDeathDetails({ document: certificate, readOnly, d
     }
   }
 
-  const verified = Boolean(review?.verified);
+  const verified = Boolean(review?.verified), demo = Boolean(review?.is_demo);
   const needsManual = readFailed || review?.scan_status === 'unreadable';
-  const status = reading ? progress : dirty ? 'Unsaved changes' : verified ? 'Verified'
+  const status = reading ? progress : dirty ? 'Unsaved changes' : demo && verified ? 'Synthetic demo' : verified ? 'Verified'
     : needsManual ? 'Not detected clearly — manual entry needed' : review?.scan_status === 'extracted' ? 'For confirmation' : 'Not recorded';
   return <div className="dcr-cause" aria-labelledby={`${id}-label`}>
     <div className="dcr-cause-heading"><label id={`${id}-label`} htmlFor={`${id}-value`}>Cause of death</label>
-      <span className={`dcr-cause-status${verified && !dirty ? ' is-verified' : ''}`} role="status">{status}</span></div>
-    <p id={`${id}-help`}>Underlying cause, as written on the death certificate. Confirm against the original document.</p>
+      <span className={`dcr-cause-status${verified && !demo && !dirty ? ' is-verified' : ''}`} role="status">{status}</span></div>
+    <p id={`${id}-help`}>{demo ? 'Synthetic demo cause randomly assigned to a fictional record. This value was not read from the certificate.' : 'Underlying cause, as written on the death certificate. Confirm against the original document.'}</p>
     {readOnly ? <p className="dcr-cause-saved">{review?.cause_of_death || 'Not recorded'}</p> : <>
       <textarea id={`${id}-value`} aria-describedby={`${id}-help`} rows={2} maxLength={2000}
         value={value} onChange={event => change(event.target.value)} disabled={saving || disabled || !certificate}
@@ -120,7 +120,7 @@ export default function CauseOfDeathDetails({ document: certificate, readOnly, d
         {!verified && !reading && <button type="button" className="btn btn-ghost" disabled={saving || disabled || !certificate.file_version} onClick={read}>Read certificate again</button>}
       </div>}
     </>}
-    {verified && <p className="dcr-cause-help">{review.source === 'manual' ? 'Entered manually' : 'Read from certificate'} · Confirmed by {review.verified_by || 'Mayor’s Office'}{review.verified_at ? ` · ${formatReviewDate(review.verified_at, true)}` : ''}</p>}
+    {verified && <p className="dcr-cause-help">{demo ? 'Synthetic demo assignment · Not staff-verified medical information' : <>{review.source === 'manual' ? 'Entered manually' : 'Read from certificate'} · Confirmed by {review.verified_by || 'Mayor’s Office'}</>}{review.verified_at ? ` · ${formatReviewDate(review.verified_at, true)}` : ''}</p>}
     {error && <p className="dcr-error" role="alert">{error}</p>}
   </div>;
 }

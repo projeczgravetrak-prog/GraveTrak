@@ -1,0 +1,59 @@
+.niche-occupant-archive {
+  display: grid;
+  gap: 12px;
+  color: var(--text-primary);
+}
+
+.niche-occupant-archive-toolbar,
+.niche-occupant-archive li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.niche-occupant-archive h2 {
+  margin: 0;
+  font-size: 16px;
+}
+
+.niche-occupant-archive ul {
+  display: grid;
+  gap: 10px;
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+
+.niche-occupant-archive li,
+.niche-occupant-archive > p,
+.niche-occupant-archive details {
+  padding: 14px 16px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--bg-card);
+}
+
+.niche-occupant-archive p {
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+
+.niche-occupant-archive li > div {
+  min-width: 0;
+  flex: 1 1 240px;
+  overflow-wrap: anywhere;
+}
+
+.niche-occupant-archive li p,
+.niche-occupant-archive details p,
+.niche-occupant-archive details ul {
+  margin-top: 5px;
+}
+
+.niche-occupant-archive summary {
+  cursor: pointer;
+}

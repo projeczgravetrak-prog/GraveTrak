@@ -13,6 +13,7 @@ import oldCemeteryBoundary from '../data/oldCemeteryBoundary.json';
 import { requestRoutePosition, routeLocationErrorMessage } from '../utils/user/routeLocation.js';
 import { createRouteCamera } from '../utils/user/routeCamera.js';
 import { createArrivalDetector } from '../utils/user/navigationArrival.js';
+import { burialTrackingState, burialTrackingStep, burialTrackingTimeline } from '../utils/user/burialTracking.js';
 import NavigationArrivalPrompt from '../components/NavigationArrivalPrompt.jsx';
 import useCemeteryTransition from '../hooks/useCemeteryTransition.js';
 import './PublicMapMobile.css';
@@ -24,6 +25,7 @@ import PublicMapControls from '../components/PublicMapControls.jsx';
 import { buildVisitorSections, focusVisitorSection, visitorSectionAtPoint, visitorSectionForRecord } from '../utils/user/visitorGuide.js';
 import './CitizenPortal.css';
 import DocumentCorrections from '../components/DocumentCorrections.jsx';
+import CitizenTrackingList, { CitizenTrackingStatus } from '../components/CitizenTrackingList.jsx';
 import useCitizenRequests from '../hooks/useCitizenRequests.js';
 import { requestMessages, requestReplies } from '../utils/shared/citizenRequests.js';
 import { cancelBurialApplication, submitCitizenRequest, cancelCitizenRequest, dismissCitizenReply } from '../api.js';
@@ -46,6 +48,7 @@ import { closeBoundaryFeatures } from '../utils/shared/maps/mapGeometry.js';
 import { renderCemeteryPathways } from '../utils/shared/maps/cemeteryPathways.js';
 
 const ANOTHER_CEMETERY_CENTER = [13.931237218126718, 121.62076352291137];
+const TRACKING_PAGE_SIZE = 5;
 const OLD_CEMETERY_ENTRANCE = [13.939330, 121.619764];
 // First endpoint of the New Cemetery's main north-south pathway.
 const NEW_CEMETERY_ENTRANCE = [13.932708, 121.621159];
@@ -447,7 +450,7 @@ export default function PublicMapPage({ active, role, userInfo, account, onAccou
   const [requestBusy, setRequestBusy] = useState(false);
   const [applicationError, setApplicationError] = useState('');
   const requestPending = useRef(false);
-  const [trackingModalData, setTrackingModalData] = useState(null);
+  const [trackingSelection, setTrackingSelection] = useState(null);
   const [correctedFiles, setCorrectedFiles] = useState({});
   const [seenStatuses, setSeenStatuses] = useState(() => JSON.parse(localStorage.getItem('gravetrak_seen_statuses') || '{}'));
   const [isContactModalOpen, setIsContactModalOpen] = useState(false);
@@ -501,7 +504,7 @@ export default function PublicMapPage({ active, role, userInfo, account, onAccou
             if (prevStatus && prevStatus !== app.status) {
               if (app.status === 'approved') {
                 showToast(`Burial Application ${app.application_id} approved.`, 'success');
-              } else if (app.status === 'scheduled') {
+              } else if (app.status === 'for_interview') {
                 let fTime = '';
                 if (app.interview_time) {
                   const parts = app.interview_time.split(':');
@@ -511,9 +514,14 @@ export default function PublicMapPage({ active, role, userInfo, account, onAccou
                     fTime = `at ${hour % 12 || 12}:${parts[1]} ${ampm}`;
                   }
                 }
-                showToast(`Interview scheduled for ${app.deceased_name} on ${app.interview_date} ${fTime}`, 'success');
-              } else if (app.status === 'fully_approved') {
-                showToast(`Plot assigned for ${app.deceased_name}.`, 'success');
+                const dateTime = [app.interview_date, fTime].filter(Boolean).join(' ');
+                showToast(`Interview scheduled for ${app.deceased_name}${dateTime ? ` on ${dateTime}` : ''}.`, 'success');
+              } else if (app.status === 'scheduled') {
+                showToast(`Burial scheduled for ${app.deceased_name}.`, 'success');
+              } else if (['slot_assigned', 'fully_approved'].includes(app.status)) {
+                showToast(`Burial space assigned for ${app.deceased_name}.`, 'success');
+              } else if (app.status === 'completed') {
+                showToast(`Burial confirmed for ${app.deceased_name}.`, 'success');
               } else if (app.status === 'action_required') {
                 showToast(`Action required for ${app.deceased_name}'s application.`, 'error');
               }
@@ -565,166 +573,105 @@ export default function PublicMapPage({ active, role, userInfo, account, onAccou
 
   const displayTrackingItems = [
     ...myApplications.map(app => {
-    const formatTime = (timeStr) => {
-      if (!timeStr) return '';
-      const parts = timeStr.split(':');
-      if (parts.length < 2) return timeStr;
-      const hour = parseInt(parts[0], 10);
-      const ampm = hour >= 12 ? 'PM' : 'AM';
-      const formattedHour = hour % 12 || 12;
-      return `${formattedHour}:${parts[1]} ${ampm}`;
-    };
+      const formatTime = (timeStr) => {
+        if (!timeStr) return '';
+        const parts = timeStr.split(':');
+        if (parts.length < 2) return timeStr;
+        const hour = parseInt(parts[0], 10);
+        const ampm = hour >= 12 ? 'PM' : 'AM';
+        const formattedHour = hour % 12 || 12;
+        return `${formattedHour}:${parts[1]} ${ampm}`;
+      };
 
-    let uiStatus = 'In Review';
-    let detail = 'Your application and documents are being validated by the Mayor\'s Office.';
-    let eta = '2–3 days';
-    let statusColor = 'var(--amber)';
-    let statusBg = 'rgba(245,158,11,.1)';
-    let statusBorder = 'rgba(245,158,11,.2)';
-    let badgeText = 'In progress';
+      let uiStatus = 'In Review';
+      let detail = 'Your application and documents are being validated by the Mayor\'s Office.';
+      let nextStep = '';
+      let statusColor = 'var(--text-muted)';
 
-    const rawStatus = (app.status || 'pending').toLowerCase();
-    const deceasedName = String(app.deceased_name || '').trim().toLowerCase();
-    const assignedPlotInfo = app.assigned_plot_info;
-    const assignedGrave = graveData.find(grave => grave.status === 'occupied' && deceasedName && String(grave.name || '').toLowerCase().includes(deceasedName));
-    const assignedNiche = columbariumSlots.find(slot => slot.status === 'occupied' && deceasedName && String(slot.name || '').toLowerCase().includes(deceasedName));
-    const assignmentLocation = assignedGrave
-      ? `Grave Plot ${assignedGrave.grave_id || assignedGrave.id}`
-      : assignedNiche
-      ? `Apartment Niche ${assignedNiche.id}`
-      : assignedPlotInfo
-      ? `Grave Plot ${assignedPlotInfo.plot_id || assignedPlotInfo.plot_number || assignedPlotInfo.id}`
-      : '';
-    const isBurialCompleted = Boolean(app.burial_executed_date) || rawStatus === 'completed';
-    const isAssigned = !['rejected', 'cancelled'].includes(rawStatus) && (
-      Boolean(assignmentLocation) || ['slot_assigned', 'fully_approved'].includes(rawStatus)
-    );
-    // Use the final assignment/burial state ahead of an older interview stage.
-    const safeStatus = isBurialCompleted || isAssigned ? 'completed' : rawStatus;
-    switch(safeStatus) {
-      case 'documents_complete':
-        uiStatus = 'Documents Complete';
-        detail = 'All required documents passed completeness review. Your application is ready for interview scheduling; final approval happens later.';
-        eta = 'Pending Schedule';
-        statusColor = 'var(--emerald)';
-        statusBg = 'rgba(16,185,129,.1)';
-        statusBorder = 'rgba(16,185,129,.2)';
-        badgeText = 'Ready for scheduling';
-        break;
-      case 'action_required':
-        uiStatus = 'Action Required';
-        detail = app.action_reason || 'Some documents require correction. Review the document details below and resubmit the requested documents.';
-        eta = 'Immediate';
-        statusColor = 'var(--red)';
-        statusBg = 'rgba(239,68,68,.1)';
-        statusBorder = 'rgba(239,68,68,.2)';
-        badgeText = 'Needs your attention';
-        break;
-      case 'slot_assigned':
-        uiStatus = 'Plot Assigned';
-        detail = 'A plot or columbarium slot has been tentatively assigned. Awaiting final approval.';
-        eta = '1-2 days';
-        statusColor = 'var(--accent)';
-        statusBg = 'rgba(25,135,101,.1)';
-        statusBorder = 'rgba(25,135,101,.2)';
-        badgeText = 'In progress';
-        break;
-      case 'approved':
-        uiStatus = 'Application Approved';
-        detail = 'Your Burial Application has been approved. Review your application for complete details.';
-        eta = 'Approved';
-        statusColor = 'var(--emerald)';
-        statusBg = 'rgba(16,185,129,.1)';
-        statusBorder = 'rgba(16,185,129,.2)';
-        badgeText = 'Approved';
-        break;
-      case 'fully_approved':
-        uiStatus = 'Approved';
-        detail = 'Your application is fully approved and your slot has been successfully recorded in the cemetery system.';
-        eta = 'Ready';
-        statusColor = 'var(--emerald)';
-        statusBg = 'rgba(16,185,129,.1)';
-        statusBorder = 'rgba(16,185,129,.2)';
-        badgeText = 'Approved';
-        break;
-      case 'scheduled':
-        uiStatus = 'Burial Scheduled';
-        detail = app.burial_date ? 'Your burial schedule has been confirmed. Please see the details below.' : 'Your burial schedule has been confirmed by the office.';
-        eta = app.burial_date || 'Upcoming';
-        statusColor = 'var(--emerald)';
-        statusBg = 'rgba(16,185,129,.1)';
-        statusBorder = 'rgba(16,185,129,.2)';
-        badgeText = 'Action Required';
-        break;
-      case 'for_interview':
-        uiStatus = 'Interview Scheduled';
-        detail = app.interview_date ? 'Your interview has been scheduled. Please see the exact details below.' : 'Your interview schedule has been confirmed by the office.';
-        eta = app.interview_date || 'Upcoming';
-        statusColor = 'var(--emerald)';
-        statusBg = 'rgba(16,185,129,.1)';
-        statusBorder = 'rgba(16,185,129,.2)';
-        badgeText = 'Interview required';
-        break;
-      case 'completed':
-        uiStatus = isBurialCompleted ? 'Burial Completed' : assignmentLocation ? 'Approved & Assigned' : 'Completed';
-        detail = isBurialCompleted
-          ? `The burial has been completed${app.burial_executed_date ? ` on ${app.burial_executed_date}` : ''}${assignmentLocation ? ` at ${assignmentLocation}` : ''}.`
-          : assignmentLocation
-          ? `Your burial location has been approved and assigned: ${assignmentLocation}. The application is now marked completed.`
-          : 'Your burial service has been completed and the application is now closed.';
-        eta = isBurialCompleted ? 'Burial completed' : assignmentLocation ? 'Assigned' : 'Completed';
-        statusColor = 'var(--emerald)';
-        statusBg = 'rgba(16,185,129,.1)';
-        statusBorder = 'rgba(16,185,129,.2)';
-        badgeText = isBurialCompleted ? 'Burial Completed' : assignmentLocation ? 'Approved & Assigned' : 'Completed';
-        break;
-      case 'rejected':
-        uiStatus = 'Disapproved';
-        detail = app.rejection_reason || 'Your application was denied. Please contact the office for details.';
-        eta = 'Closed';
-        statusColor = 'var(--text-muted)';
-        statusBg = 'rgba(255,255,255,.05)';
-        statusBorder = 'rgba(255,255,255,.1)';
-        badgeText = 'Closed';
-        break;
-      case 'cancelled':
-        uiStatus = 'Cancelled';
-        detail = app.action_reason ? `You have cancelled this burial application. It will no longer be processed.\n\nReason: ${app.action_reason}` : 'You have cancelled this burial application. It will no longer be processed.';
-        eta = 'Closed';
-        statusColor = 'var(--text-muted)';
-        statusBg = 'rgba(255,255,255,.05)';
-        statusBorder = 'rgba(255,255,255,.1)';
-        badgeText = 'Cancelled';
-        break;
-    }
-    return { 
-      id: app.application_id || `APP-${app.id}`, 
-      rawId: app.id,
-      type: 'Burial Application', 
-      status: uiStatus, 
-      eta, 
-      detail, 
-      rawStatus: safeStatus,
-      canCancel: app.can_cancel, 
-      statusColor, 
-      statusBg, 
-      statusBorder, 
-      badgeText, 
-      applicant: app.applicant_name, 
-      deceased: app.deceased_name,
-      assignmentLocation,
-      interviewDate: app.interview_date,
-      interviewTime: formatTime(app.interview_time),
-      interviewLocation: app.interview_location,
-      interviewNotes: app.interview_info?.notes,
-      actionReason: app.action_reason,
-      docVerifications: app.doc_verifications,
-      docReasons: app.doc_reasons,
-      documents: app.documents || [],
-      documentCompleteness: app.document_completeness,
-      submittedAt: app.created_at || app.submitted_at || app.date_submitted || app.updated_at,
-      updatedAt: app.updated_at || app.modified_at || app.created_at || app.submitted_at
-    };
+      const tracking = burialTrackingState(app);
+      switch (tracking.rawStatus) {
+        case 'documents_complete':
+          uiStatus = 'Documents Complete';
+          detail = 'All required documents passed completeness review. Your application is ready for interview scheduling; final approval happens later.';
+          statusColor = 'var(--emerald)';
+          break;
+        case 'action_required':
+          uiStatus = 'Action Required';
+          detail = app.action_reason || 'Some documents require correction. Review the document details below and resubmit the requested documents.';
+          statusColor = 'var(--red)';
+          break;
+        case 'slot_assigned':
+        case 'fully_approved':
+          if (app.approved_at || tracking.rawStatus === 'fully_approved') {
+            uiStatus = 'Approved & Assigned';
+            detail = 'A burial space has been assigned. Cemetery Staff will confirm the burial after it takes place.';
+            nextStep = 'Awaiting burial confirmation';
+          } else {
+            uiStatus = 'Burial Space Assigned';
+            detail = 'A burial space has been assigned. Check with the office for the next step.';
+            nextStep = 'Check with the office';
+          }
+          statusColor = 'var(--accent)';
+          break;
+        case 'approved':
+          uiStatus = 'Application Approved';
+          detail = 'Your Burial Application has been approved. Review your application for complete details.';
+          statusColor = 'var(--emerald)';
+          break;
+        case 'scheduled':
+          uiStatus = 'Burial Scheduled';
+          detail = app.burial_date
+            ? `Your burial is scheduled for ${app.burial_date}${app.burial_time ? ` at ${formatTime(app.burial_time)}` : ''}.`
+            : 'Your burial schedule has been confirmed by the office.';
+          statusColor = 'var(--emerald)';
+          break;
+        case 'for_interview':
+          uiStatus = 'Interview Scheduled';
+          detail = app.interview_date ? 'Your interview has been scheduled. Please see the exact details below.' : 'Your interview schedule has been confirmed by the office.';
+          statusColor = 'var(--emerald)';
+          break;
+        case 'completed':
+          uiStatus = 'Burial Confirmed';
+          detail = `Cemetery Staff confirmed the burial${app.burial_executed_date ? ` on ${app.burial_executed_date}` : ''}.`;
+          statusColor = 'var(--emerald)';
+          break;
+        case 'rejected':
+          uiStatus = 'Disapproved';
+          detail = app.rejection_reason || 'Your application was denied. Please contact the office for details.';
+          statusColor = 'var(--text-muted)';
+          break;
+        case 'cancelled':
+          uiStatus = 'Cancelled';
+          detail = app.action_reason ? `You have cancelled this burial application. It will no longer be processed.\n\nReason: ${app.action_reason}` : 'You have cancelled this burial application. It will no longer be processed.';
+          statusColor = 'var(--text-muted)';
+          break;
+      }
+      return {
+        id: app.application_id || `APP-${app.id}`,
+        rawId: app.id,
+        type: 'Burial Application',
+        status: uiStatus,
+        detail,
+        ...tracking,
+        canCancel: app.can_cancel,
+        statusColor,
+        applicant: app.applicant_name,
+        deceased: app.deceased_name,
+        interviewDate: app.interview_date,
+        interviewTime: formatTime(app.interview_time),
+        interviewLocation: app.interview_location,
+        interviewNotes: app.interview_info?.notes,
+        interviewCompleted: app.interview_info?.completed || app.interview_info?.status === 'completed',
+        confirmedBurialDate: app.burial_executed_date,
+        nextStep,
+        actionReason: app.action_reason,
+        docVerifications: app.doc_verifications,
+        docReasons: app.doc_reasons,
+        documents: app.documents || [],
+        documentCompleteness: app.document_completeness,
+        submittedAt: app.created_at || app.submitted_at || app.date_submitted || app.updated_at,
+        updatedAt: app.updated_at || app.modified_at || app.created_at || app.submitted_at
+      };
     }),
     ...myServiceRequests.map(req => {
       const detail = req.message.replace(/TRANSFER PLOT REQUEST\n/, '');
@@ -733,23 +680,22 @@ export default function PublicMapPage({ active, role, userInfo, account, onAccou
         rawId: req.id,
         type: `Plot Transfer Request`,
         status: req.status === 'cancelled' ? 'Cancelled' : req.resolved ? 'Office Responded' : 'In Review',
-        eta: req.status === 'cancelled' ? 'Cancelled' : req.resolved ? 'Office Responded' : 'Under Review',
         detail: req.status === 'cancelled' ? `Cancelled: ${req.cancellation_reason}` : detail,
         rawStatus: req.status === 'cancelled' ? 'cancelled' : req.resolved ? 'resolved' : 'pending',
         canCancel: req.status === 'open',
-        statusColor: req.resolved ? 'var(--emerald)' : 'var(--amber)',
-        statusBg: req.resolved ? 'rgba(16,185,129,.1)' : 'rgba(245,158,11,.1)',
-        statusBorder: req.resolved ? 'rgba(16,185,129,.2)' : 'rgba(245,158,11,.2)',
-        badgeText: req.resolved ? 'Resolved' : 'Pending',
+        statusColor: req.status !== 'cancelled' && req.resolved ? 'var(--emerald)' : 'var(--text-muted)',
         applicant: req.user,
         deceased: req.deceased
       };
     })
   ];
 
-  const trackingPageCount = Math.max(1, Math.ceil(displayTrackingItems.length / 5));
+  const trackingModalData = trackingSelection && displayTrackingItems.find(
+    item => item.rawId === trackingSelection.rawId && item.type === trackingSelection.type
+  );
+  const trackingPageCount = Math.max(1, Math.ceil(displayTrackingItems.length / TRACKING_PAGE_SIZE));
   const currentTrackingPage = Math.min(trackingPage, trackingPageCount);
-  const paginatedTrackingItems = displayTrackingItems.slice((currentTrackingPage - 1) * 5, currentTrackingPage * 5);
+  const paginatedTrackingItems = displayTrackingItems.slice((currentTrackingPage - 1) * TRACKING_PAGE_SIZE, currentTrackingPage * TRACKING_PAGE_SIZE);
   useEffect(() => { setTrackingPage(page => Math.min(page, trackingPageCount)); }, [trackingPageCount]);
   const changeTrackingPage = page => {
     setTrackingPage(Math.max(1, Math.min(page, trackingPageCount)));
@@ -1887,7 +1833,18 @@ export default function PublicMapPage({ active, role, userInfo, account, onAccou
   };
 
   const handleViewTrackingDetails = (item) => {
-    setTrackingModalData(item);
+    setTrackingSelection({ rawId: item.rawId, type: item.type });
+  };
+
+  const handleOpenTransferRequest = item => {
+    setTransferRequestData({
+      application: item.rawId,
+      appId: item.id,
+      deceasedName: item.deceased,
+      currentLocation: item.assignmentLocation,
+      reason: '',
+    });
+    setIsTransferModalOpen(true);
   };
 
   const handleContactUs = (item) => {
@@ -1928,7 +1885,7 @@ export default function PublicMapPage({ active, role, userInfo, account, onAccou
     if (item.type?.includes('Request')) await cancelCitizenRequest(item.rawId, reason.trim());
     else await cancelBurialApplication(item.rawId, reason.trim());
     showToast('Cancellation saved.', 'success');
-    setTrackingModalData(null);
+    setTrackingSelection(null);
     inbox.refresh();
     await fetchMyApps();
   });
@@ -1962,7 +1919,7 @@ export default function PublicMapPage({ active, role, userInfo, account, onAccou
     },
     'panel-application-tracking': {
       title: 'Application Tracking',
-      subtitle: 'Monitor your active requests and approvals in real time.',
+      subtitle: 'Follow your burial applications and plot transfer requests.',
     },
     'panel-settings': {
       title: 'Settings',
@@ -1988,16 +1945,7 @@ export default function PublicMapPage({ active, role, userInfo, account, onAccou
   const activeNavigationDestination = routeDestination || selectedGrave;
 
   const unreadCount = notifications.filter(item => !item.read).length;
-  const burialTrackerSteps = ['Submitted', 'Document Review', 'Scheduled Interview', 'Approved & Assigned'];
-  const getBurialTrackerStep = (status, assignmentLocation = '') => {
-    const safeStatus = String(status || '').toLowerCase();
-    if (assignmentLocation) return 4;
-    if (['fully_approved', 'slot_assigned', 'scheduled', 'completed'].includes(safeStatus)) return 4;
-    if (['approved', 'for_interview'].includes(safeStatus)) return 3;
-    if (['pending_review', 'review', 'action_required'].includes(safeStatus)) return 2;
-    if (['pending', 'submitted'].includes(safeStatus)) return 1;
-    return 1;
-  };
+  const burialTrackerSteps = ['Submitted', 'Document Review', 'Interview', 'Space Assigned'];
   const formatSubmittedDate = (dateValue) => {
     if (!dateValue) return 'Recently submitted';
     const parsedDate = new Date(dateValue);
@@ -2708,25 +2656,26 @@ export default function PublicMapPage({ active, role, userInfo, account, onAccou
           
           <div className="live-nav-overlay">
             <div className="nav-trip-summary">
-              <div className="nav-eta-text">{navStats.eta}</div>
+              <div className="nav-eta-row">
+                <span className="nav-origin-check" aria-hidden="true">✓</span>
+                <div className="nav-eta-text">{navStats.eta}</div>
+              </div>
               <div className="nav-dist-text">{navStats.distance}{routeCameraState.ready && <span> · Walking</span>}</div>
             </div>
             <button className="nav-stop-btn" onClick={() => stopNavigation({ clearSelection: true })}>✕ Exit</button>
             <div className="route-camera-actions">
-              <div className="route-camera-hint route-status" role="status">
-                {navStats.error ? 'Hindi available ang ruta. Subukang muli.' : navStats.updating ? 'Ina-update ang ruta. Naunang ruta muna ang preview; naka-pause ang live following.' : !routeCameraState.ready ? (navStats.mode === 'Waiting for location' ? 'Payagan ang location access para makakuha ng ruta.' : 'Kinukuha ang ruta…') : routeCameraState.mode === 'following' ? 'Sinusundan ang lokasyon mo.' : routeCameraState.hasLocation ? 'Handa na ang ruta. Simulan kapag handa ka na.' : 'Tinatayang lokasyon lang. Hindi available ang live navigation.'}
-              </div>
-              {navStats.choices && <div className="navigation-route-options">
-                <div className="navigation-route-legend" aria-label="Route line styles">
-                  <span><i />Selected route</span>
-                  {navStats.choices.length > 1 && <span><i className="is-optional" />Optional route</span>}
+              {(navStats.error || navStats.updating || !routeCameraState.ready || routeCameraState.mode === 'following') && (
+                <div className="route-camera-hint route-status" role="status">
+                  {navStats.error ? 'Hindi available ang ruta. Subukang muli.' : navStats.updating ? 'Ina-update ang ruta. Naunang ruta muna ang preview; naka-pause ang live following.' : !routeCameraState.ready ? (navStats.mode === 'Waiting for location' ? 'Payagan ang location access para makakuha ng ruta.' : 'Kinukuha ang ruta…') : 'Sinusundan ang lokasyon mo.'}
                 </div>
+              )}
+              {navStats.choices && <div className="navigation-route-options">
                 {navStats.choices.length > 1 ? <div className="navigation-route-choices" role="group" aria-label="Choose a walking route">
                   {navStats.choices.map(choice => <button key={choice.key} type="button"
                     aria-pressed={navStats.selectedRoute === choice.key}
                     disabled={navStats.updating}
                     onClick={() => navigationRouteChoiceRef.current?.(choice.key)}>
-                    <span className="navigation-route-choice-heading"><i className={navStats.selectedRoute === choice.key ? '' : 'is-optional'} />{choice.key === 'main' ? 'Main route' : 'Optional route'}</span>
+                    <span className="navigation-route-choice-heading"><i className={navStats.selectedRoute === choice.key ? '' : 'is-optional'} />{choice.key === 'main' ? 'Main route' : 'Alternative route'}</span>
                     <span>{choice.distance} · {choice.eta}</span>
                   </button>)}
                 </div> : <p className="navigation-single-route">One mapped route available for this destination.</p>}
@@ -2734,13 +2683,13 @@ export default function PublicMapPage({ active, role, userInfo, account, onAccou
               </div>}
               {routeCameraState.hasLocation ? (
                 <button className="btn btn-primary" disabled={!routeCameraState.ready || routeCameraState.mode === 'following'} onClick={() => routeCameraRef.current?.start()}>
-                  {routeCameraState.mode === 'following' ? 'Following location' : routeCameraState.started ? 'Balik sa lokasyon ko' : 'Simulan ang paglalakad'}
+                  {routeCameraState.mode === 'following' ? 'Following location' : routeCameraState.started ? 'Back to my location' : 'Start route'}
                 </button>
-              ) : <button className="btn btn-primary" disabled={!routeCameraState.ready} onClick={() => routeCameraRef.current?.startPoint()}>Tingnan ang simula</button>}
-              <button className="btn btn-ghost" disabled={!routeCameraState.ready} onClick={() => routeCameraRef.current?.overview()}>Buong ruta</button>
-              {(navStats.error || navStats.mode !== 'Walking') && <button className="btn btn-ghost" onClick={() => handleNavigateRoute(activeNavigationDestination)}>Retry directions</button>}
-              <button className="btn btn-ghost" disabled={!routeCameraState.ready} onClick={() => routeCameraRef.current?.destinationPoint()}>Tingnan ang destinasyon</button>
-              <button type="button" className="btn btn-ghost arrival-reopen" onClick={() => navigationArrivalRef.current?.open()}>Nakita ko na ang niche / plot</button>
+              ) : <button className="btn btn-primary" disabled={!routeCameraState.ready} onClick={() => routeCameraRef.current?.startPoint()}>View starting point</button>}
+              <button className="btn btn-primary" disabled={!routeCameraState.ready} onClick={() => routeCameraRef.current?.destinationPoint()}>View destination</button>
+              {(navStats.error || navStats.mode !== 'Walking') && <button className="btn btn-ghost" onClick={() => handleNavigateRoute(activeNavigationDestination)}>Retry route</button>}
+              <button className="btn btn-ghost" disabled={!routeCameraState.ready} onClick={() => routeCameraRef.current?.overview()}>View full route</button>
+              <button type="button" className="btn btn-primary arrival-reopen" onClick={() => navigationArrivalRef.current?.open()} aria-label="Confirm that you found the niche or plot">I found the niche / plot</button>
               {routeNotice && (
                 <details className="route-details" key={activeNavigationDestination.id || activeNavigationDestination.grave_id}>
                   <summary>Route details</summary>
@@ -3019,8 +2968,8 @@ export default function PublicMapPage({ active, role, userInfo, account, onAccou
                             setNotifications(current => current.map(n => n.id === item.id ? updated : n));
                             if (item.application) {
                               setActivePanel('panel-application-tracking');
-                              const target = displayTrackingItems.find(row => String(row.rawId) === String(item.application));
-                              if (target) setTrackingModalData(target);
+                              const target = displayTrackingItems.find(row => row.type === 'Burial Application' && String(row.rawId) === String(item.application));
+                              if (target) handleViewTrackingDetails(target);
                             }
                             setNotifOpen(false);
                           } catch (error) { showToast(error.message, 'error'); }
@@ -3133,7 +3082,7 @@ export default function PublicMapPage({ active, role, userInfo, account, onAccou
         </div>
       ) : null}
 
-      <PublicMapControls visible={mapControlsVisible} cemetery={visitorCemetery} selectionKey={selectedGrave?.id || selectedGrave?.grave_id || null} basemapTargetRef={publicBasemapTargetRef}
+      <PublicMapControls visible={mapControlsVisible && !(isMobile && pubSearchOpen)} cemetery={visitorCemetery} selectionKey={selectedGrave?.id || selectedGrave?.grave_id || null} basemapTargetRef={publicBasemapTargetRef}
         onCemeteryChange={cemetery => {
           setVisitorCemetery(cemetery);
           stopNavigation({ clearSelection: true, restoreView: false });
@@ -3187,37 +3136,35 @@ export default function PublicMapPage({ active, role, userInfo, account, onAccou
         />
       ) : null}
 
-      {isUser && isPageActive ? (
-        <div className="pub-page">
-          {appearance?.error && activePanel !== 'panel-settings' && <div className="settings-save-error" role="alert">{appearance.error}</div>}
-          <div className="pub-page-header">
-            <div className="citizen-page-heading">
-              <span className="citizen-page-eyebrow">YOUR GRAVETRAK SPACE</span>
-              <h1>{currentPanelMeta.title}</h1>
-              <p>{currentPanelMeta.subtitle}</p>
+      {isUser ? (
+        <div className="pub-page" hidden={!isPageActive}>
+          {isPageActive && appearance?.error && activePanel !== 'panel-settings' && <div className="settings-save-error" role="alert">{appearance.error}</div>}
+          {isPageActive && (
+            <div className="pub-page-header">
+              <div className="citizen-page-heading">
+                <span className="citizen-page-eyebrow">YOUR GRAVETRAK SPACE</span>
+                <h1>{currentPanelMeta.title}</h1>
+                <p>{currentPanelMeta.subtitle}</p>
+              </div>
+              <PageGuide key={activePanel} active={active} role="user" panel={activePanel} />
+              {!['panel-burial-application', 'panel-user-dash', 'panel-application-tracking'].includes(activePanel) && (
+                <button className="btn btn-ghost btn-sm" onClick={() => setActivePanel(null)}>Back to map</button>
+              )}
             </div>
-            <PageGuide key={activePanel} active={active} role="user" panel={activePanel} />
-            {['panel-burial-application', 'panel-user-dash', 'panel-application-tracking'].includes(activePanel) ? null : (
-              <button className="btn btn-ghost btn-sm" onClick={() => setActivePanel(null)}>Back to map</button>
-            )}
-          </div>
+          )}
 
           {activePanel === 'panel-user-dash' && <PageGuide active={active} role="user" panel={activePanel} quickStart />}
           {activePanel === 'panel-user-dash' && (() => {
             const burialApplications = displayTrackingItems.filter(i => i.type === 'Burial Application');
-            const closedStatuses = ['fully_approved', 'completed', 'rejected', 'cancelled', 'resolved'];
-            // The public dashboard groups all accepted/cleared applications under
-            // Approved. Interview scheduling is an internal workflow detail and
-            // should not appear as a separate user-facing status.
-            const approvedStatuses = ['fully_approved', 'completed', 'for_interview', 'scheduled'];
+            const openApplications = burialApplications.filter(item => !item.isClosed);
+            const openTransfers = displayTrackingItems.filter(item => item.type === 'Plot Transfer Request' && item.rawStatus === 'pending');
             const userStats = {
-              pending: displayTrackingItems.filter(i => ['pending_review', 'pending', 'review'].includes(i.rawStatus) && !i.type.includes('Transfer')).length,
-              transfer: displayTrackingItems.filter(i => i.type.includes('Transfer') && i.rawStatus !== 'resolved').length,
-              actionRequired: displayTrackingItems.filter(i => i.rawStatus === 'action_required').length,
-              approved: burialApplications.filter(i => approvedStatuses.includes(i.rawStatus) || Boolean(i.assignmentLocation)).length,
-              completed: burialApplications.filter(i => closedStatuses.includes(i.rawStatus) || Boolean(i.assignmentLocation)).length,
+              pending: openApplications.filter(item => !item.isAssigned && item.rawStatus !== 'action_required').length,
+              actionRequired: openApplications.filter(item => item.rawStatus === 'action_required').length,
+              assigned: burialApplications.filter(item => item.isAssigned).length,
+              closed: burialApplications.length - openApplications.length,
             };
-            const totalActive = displayTrackingItems.filter(i => !closedStatuses.includes(i.rawStatus) && !i.assignmentLocation).length;
+            const totalActive = openApplications.length + openTransfers.length;
 
             const validApplicationDates = burialApplications
               .map(item => ({ ...item, submittedDate: new Date(item.submittedAt) }))
@@ -3251,9 +3198,9 @@ export default function PublicMapPage({ active, role, userInfo, account, onAccou
             const monthlyMaximum = Math.max(1, ...monthlyActivity.map(item => item.value));
 
             const userPlotDistribution = [
-              { label: 'Pending / In Review', value: userStats.pending + userStats.transfer, color: 'var(--accent)' },
+              { label: 'In Progress', value: userStats.pending + openTransfers.length, color: 'var(--accent)' },
               { label: 'Needs Action', value: userStats.actionRequired, color: 'var(--red)' },
-              { label: 'Approved', value: userStats.approved, color: 'var(--emerald)' },
+              { label: 'Assigned', value: userStats.assigned, color: 'var(--emerald)' },
             ].filter(item => item.value > 0);
 
             const userPlotDistributionTotal = userPlotDistribution.reduce((sum, item) => sum + item.value, 0);
@@ -3268,9 +3215,7 @@ export default function PublicMapPage({ active, role, userInfo, account, onAccou
               }, '') : 'var(--border) 0% 100%';
 
             const upcomingInterviews = displayTrackingItems.filter(i => (
-              ['for_interview', 'scheduled'].includes(i.rawStatus)
-              && i.interviewDate
-              && !i.assignmentLocation
+              i.rawStatus === 'for_interview' && i.interviewDate
             ));
             const dashboardBurialApplications = displayTrackingItems.filter(item => (
               item.type === 'Burial Application' && !['rejected', 'cancelled'].includes(item.rawStatus)
@@ -3345,8 +3290,8 @@ export default function PublicMapPage({ active, role, userInfo, account, onAccou
                     <div style={{ fontSize: 12, color: 'var(--text-secondary)' }}>Ongoing applications & transfers</div>
                   </div>
                   <div className="service-card" style={{ padding: 16, background: 'var(--bg-card)', border: '1px solid var(--border)', borderRadius: 'var(--radius-lg)', cursor: 'pointer' }} onClick={() => setActivePanel('panel-application-tracking')}>
-                    <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '1px', marginBottom: 10 }}>Approved Plots</div>
-                    <div style={{ fontSize: 34, fontWeight: 700, color: 'var(--emerald)', marginBottom: 8 }}>{userStats.approved}</div>
+                    <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '1px', marginBottom: 10 }}>Assigned Spaces</div>
+                    <div style={{ fontSize: 34, fontWeight: 700, color: 'var(--emerald)', marginBottom: 8 }}>{userStats.assigned}</div>
                     <div style={{ fontSize: 12, color: 'var(--text-secondary)' }}>Successfully assigned</div>
                   </div>
                   <div className="service-card" style={{ padding: 16, background: 'var(--bg-card)', border: '1px solid var(--border)', borderRadius: 'var(--radius-lg)', cursor: 'pointer' }} onClick={() => setActivePanel('panel-application-tracking')}>
@@ -3357,7 +3302,7 @@ export default function PublicMapPage({ active, role, userInfo, account, onAccou
                   <div className="service-card" style={{ padding: 16, background: 'var(--bg-card)', border: '1px solid var(--border)', borderRadius: 'var(--radius-lg)' }}>
                     <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '1px', marginBottom: 10 }}>Total Applications</div>
                     <div style={{ fontSize: 34, fontWeight: 700, color: 'var(--text-primary)', marginBottom: 8 }}>{burialApplications.length}</div>
-                    <div style={{ fontSize: 12, color: 'var(--text-secondary)' }}>{userStats.completed} closed or completed</div>
+                    <div style={{ fontSize: 12, color: 'var(--text-secondary)' }}>{userStats.closed} closed or completed</div>
                   </div>
                   <div className="service-card" style={{ padding: 16, background: 'var(--bg-card)', border: '1px solid var(--border)', borderRadius: 'var(--radius-lg)' }}>
                     <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '1px', marginBottom: 10 }}>Average Age</div>
@@ -3420,21 +3365,23 @@ export default function PublicMapPage({ active, role, userInfo, account, onAccou
                       <div style={{ fontSize: 11, color: 'var(--text-muted)', marginTop: 4 }}>Track document review, payment verification, and assignment progress.</div>
                     </div>
                     <span style={{ fontSize: 10, fontWeight: 800, color: 'var(--accent-light)', background: 'rgba(25,135,101,.1)', border: '1px solid rgba(25,135,101,.2)', borderRadius: 999, padding: '5px 10px', whiteSpace: 'nowrap' }}>
-                      {dashboardBurialApplications.length} active
+                      {openApplications.length} active
                     </span>
                   </div>
 
                   <div className="dashboard-tracker-list">
                     {dashboardBurialApplications.length > 0 ? (
                       dashboardBurialApplications.map((item) => {
-                        const currentStep = getBurialTrackerStep(item.rawStatus, item.assignmentLocation);
+                        const currentStep = burialTrackingStep(item);
                         return (
                           <div key={item.id} className="application-tracker-card">
                             <div className="application-tracker-meta">
                               <div className="application-tracker-id">#{String(item.id).replace(/^#/, '')}</div>
                               <div className="application-tracker-name">{item.deceased || item.applicant || 'Burial applicant'}</div>
                               <div className="application-tracker-date">Submitted {formatSubmittedDate(item.submittedAt)}</div>
-                              {item.assignmentLocation && <div style={{ marginTop: 7, color: 'var(--accent)', fontSize: 11, fontWeight: 700 }}>Approved &amp; Assigned · {item.assignmentLocation}</div>}
+                              <div style={{ marginTop: 7, color: item.statusColor, fontSize: 11, fontWeight: 700 }}>
+                                {item.status}{item.assignmentLocation && ` · ${item.assignmentLocation}`}
+                              </div>
                             </div>
 
                             <div className="application-stepper" aria-label={`Application progress for ${item.id}`}>
@@ -3487,116 +3434,36 @@ export default function PublicMapPage({ active, role, userInfo, account, onAccou
             showDestinationMarker(target.latlng);
             requestAnimationFrame(() => { mapRef.current?.invalidateSize(); safeFlyTo(target.latlng, 21); });
           }} />}
-          {activePanel === 'panel-burial-application' && (
-            <div style={{ display: 'grid', gap: 16 }}>
-              <BurialApplicationForm 
-                active={activePanel === 'panel-burial-application'} 
-                userInfo={currentUserInfo} 
-                onSuccess={() => {
-                  fetchMyApps();
-                  setActivePanel('panel-user-dash');
-                }} 
-              />
-            </div>
+          {/* Keep the signed-in user's draft mounted while they use the map or other panels. */}
+          {account && (
+            <BurialApplicationForm
+              key={account.id}
+              active={activePanel === 'panel-burial-application'}
+              userInfo={currentUserInfo}
+              onSuccess={() => {
+                fetchMyApps();
+                setActivePanel(current => current === 'panel-burial-application' ? 'panel-user-dash' : current);
+              }}
+            />
           )}
 
-          {applicationError && isUser && <div role="alert" style={{ padding: 12, color: 'var(--red)' }}>{applicationError} <button className="btn btn-ghost btn-sm" onClick={() => fetchMyApps()}>Retry applications</button></div>}
-          {inbox.error && isUser && <div role="alert" style={{ padding: 12, color: 'var(--red)' }}>Requests could not refresh: {inbox.error} <button className="btn btn-ghost btn-sm" onClick={inbox.refresh}>Retry</button></div>}
+          {isPageActive && applicationError && <div role="alert" style={{ padding: 12, color: 'var(--red)' }}>{applicationError} <button className="btn btn-ghost btn-sm" onClick={() => fetchMyApps()}>Retry applications</button></div>}
+          {isPageActive && inbox.error && <div role="alert" style={{ padding: 12, color: 'var(--red)' }}>Requests could not refresh: {inbox.error} <button className="btn btn-ghost btn-sm" onClick={inbox.refresh}>Retry</button></div>}
           {activePanel === 'panel-application-tracking' && (
-            <div ref={trackingListRef} style={{ display: 'grid', gap: 16 }}>
-              <div style={{ padding: 16, borderRadius: 'var(--radius-lg)', background: 'rgba(255,255,255,.04)', border: '1px solid var(--border)' }}>
-                <div style={{ fontSize: 12, color: 'var(--text-secondary)', lineHeight: 1.6 }}>Monitor your active requests and track approval progress in real time. Updates sent via email.</div>
-              </div>
-
-              <div style={{ display: 'grid', gap: 14 }}>
-                  {displayTrackingItems.length > 0 ? (
-                    paginatedTrackingItems.map((item) => (
-                      <div key={item.id} className="service-card" style={{ padding: 18, borderRadius: 'var(--radius-lg)', background: 'rgba(255,255,255,.03)', border: '1px solid var(--border)', position: 'relative' }}>
-                        <div style={{ display: 'flex', gap: 12, alignItems: 'flex-start', marginBottom: 12 }}>
-                          <div style={{ width: 12, height: 12, borderRadius: '50%', background: item.statusColor, marginTop: 4, flexShrink: 0 }} />
-                          <div style={{ flex: 1 }}>
-                            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 10 }}>
-                              <div>
-                                <div style={{ fontSize: 13, fontWeight: 700, color: 'var(--text-primary)' }}>{item.type}</div>
-                                <div style={{ fontSize: 11, color: 'var(--text-muted)', marginTop: 3 }}>{item.id} {item.deceased ? `· For: ${item.deceased}` : ''}</div>
-                              </div>
-                              <span style={{ fontSize: 10, fontWeight: 700, color: item.statusColor, background: item.statusBg, border: `1px solid ${item.statusBorder}`, borderRadius: '999px', padding: '4px 10px', whiteSpace: 'nowrap' }}>{item.status}</span>
-                            </div>
-                          </div>
-                        </div>
-
-                        <div style={{ marginLeft: 24, paddingBottom: 12 }}>
-                          {item.rawStatus !== 'action_required' && (
-                            <div style={{ fontSize: 12, color: 'var(--text-secondary)', lineHeight: 1.6, marginBottom: 10, whiteSpace: 'pre-line' }}>{item.detail}</div>
-                          )}
-                          
-                          {item.rawStatus === 'action_required' && <DocumentCorrections key={item.rawId} application={item} onSaved={() => {
-                            showToast('Corrected documents uploaded. Awaiting office review.', 'success'); fetchMyApps();
-                          }} />}
-
-                          {item.rawStatus === 'scheduled' && item.interviewDate && (
-                            <div style={{ padding: '12px 16px', background: 'rgba(16,185,129,.08)', border: '1px solid rgba(16,185,129,.2)', borderRadius: 'var(--radius)', marginBottom: 12 }}>
-                              <div style={{ fontSize: 11, color: 'var(--emerald)', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.5px', marginBottom: 6 }}>Interview Schedule</div>
-                              <div style={{ fontSize: 20, fontWeight: 800, color: 'var(--text-primary)', marginBottom: 4 }}>{item.interviewDate} at {item.interviewTime}</div>
-                              <div style={{ fontSize: 13, color: 'var(--text-secondary)' }}>📍 Location: {item.interviewLocation}</div>
-                            </div>
-                          )}
-
-                          {item.assignmentLocation && (
-                            <div style={{ padding: '12px 16px', background: 'rgba(25,135,101,.08)', border: '1px solid rgba(25,135,101,.24)', borderRadius: 'var(--radius)', marginBottom: 12 }}>
-                              <div style={{ fontSize: 11, color: 'var(--accent)', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.5px', marginBottom: 5 }}>Approved &amp; Assigned</div>
-                              <div style={{ fontSize: 15, fontWeight: 800, color: 'var(--text-primary)' }}>{item.assignmentLocation}</div>
-                              <div style={{ marginTop: 4, fontSize: 11, color: 'var(--text-secondary)' }}>Your burial location is recorded in the cemetery system.</div>
-                            </div>
-                          )}
-
-                          <div style={{ display: 'flex', gap: 10, alignItems: 'center', fontSize: 11, color: 'var(--text-muted)' }}>
-                            <span>🕐 {item.eta}</span>
-                            <span style={{ padding: '2px 8px', background: item.statusBg, color: item.statusColor, borderRadius: '4px', fontWeight: 600 }}>{item.badgeText}</span>
-                          </div>
-                        </div>
-
-                        <div style={{ marginLeft: 24, paddingTop: 12, borderTop: '1px solid rgba(255,255,255,.05)' }}>
-                          <div style={{ display: 'flex', gap: 8 }}>
-                            <button className="btn btn-primary btn-sm" onClick={() => handleViewTrackingDetails(item)}>View details</button>
-                            <button className="btn btn-ghost btn-sm" onClick={() => handleContactUs(item)}>Contact us</button>
-                            {(item.assignmentLocation || ['fully_approved', 'slot_assigned'].includes(item.rawStatus)) && (
-                              <button className="btn btn-ghost btn-sm" style={{ color: 'var(--accent)' }} onClick={() => {
-                                const gMatch = graveData.find(g => g.status === 'occupied' && g.name && g.name.toLowerCase() === item.deceased.toLowerCase());
-                                const cMatch = columbariumSlots.find(s => s.status === 'occupied' && s.name && s.name.toLowerCase().includes(item.deceased.toLowerCase()));
-                                const loc = gMatch ? `Grave Plot ${gMatch.grave_id}` : (cMatch ? `Columbarium Slot ${cMatch.id}` : 'Unassigned/Not found');
-                                setTransferRequestData({ application: item.rawId, appId: item.id, deceasedName: item.deceased, currentLocation: loc, reason: '' });
-                                setIsTransferModalOpen(true);
-                              }}>Transfer Plot</button>
-                            )}
-                            {item.canCancel && (
-                              <button className="btn btn-ghost btn-sm" style={{ marginLeft: 'auto', color: 'var(--red)' }} disabled={requestBusy} onClick={() => handleCancelApplication(item)}>Cancel Application</button>
-                            )}
-                          </div>
-                        </div>
-                      </div>
-                    ))
-                  ) : (
-                    <div style={{ padding: 20, textAlign: 'center', color: 'var(--text-muted)', background: 'rgba(255,255,255,.02)', borderRadius: 'var(--radius-lg)', border: '1px solid var(--border)' }}>You have no active burial applications.</div>
-                  )}
-              </div>
-
-              {displayTrackingItems.length > 0 && <nav aria-label="Application tracking pages" style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
-                <span style={{ fontSize: 12, color: 'var(--text-secondary)' }} aria-live="polite">
-                  Showing {(currentTrackingPage - 1) * 5 + 1}–{Math.min(currentTrackingPage * 5, displayTrackingItems.length)} of {displayTrackingItems.length} requests
-                </span>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                  <button className="btn btn-ghost btn-sm" disabled={currentTrackingPage === 1} onClick={() => changeTrackingPage(currentTrackingPage - 1)}>Previous</button>
-                  <span style={{ fontSize: 12 }}>Page {currentTrackingPage} of {trackingPageCount}</span>
-                  <button className="btn btn-ghost btn-sm" disabled={currentTrackingPage === trackingPageCount} onClick={() => changeTrackingPage(currentTrackingPage + 1)}>Next</button>
-                </div>
-              </nav>}
-
-              <div style={{ padding: 14, borderRadius: 'var(--radius-lg)', background: 'rgba(16,185,129,.08)', border: '1px solid rgba(16,185,129,.2)' }}>
-                <div style={{ fontSize: 11, fontWeight: 600, color: 'var(--emerald)', marginBottom: 6 }}>✓ Real-Time Sync Enabled</div>
-                <div style={{ fontSize: 11, color: 'var(--text-secondary)' }}>You'll receive real-time in-app updates at each milestone of your application.</div>
-              </div>
-            </div>
+            <CitizenTrackingList
+              listRef={trackingListRef}
+              items={paginatedTrackingItems}
+              total={displayTrackingItems.length}
+              page={currentTrackingPage}
+              pageCount={trackingPageCount}
+              pageSize={TRACKING_PAGE_SIZE}
+              onPageChange={changeTrackingPage}
+              onDetails={handleViewTrackingDetails}
+              onContact={handleContactUs}
+              onTransfer={handleOpenTransferRequest}
+              onCancel={handleCancelApplication}
+              requestBusy={requestBusy}
+            />
           )}
 
           {activePanel === 'panel-settings' && account && (
@@ -3607,11 +3474,11 @@ export default function PublicMapPage({ active, role, userInfo, account, onAccou
 
       {/* Tracking Details Modal */}
       {trackingModalData && (
-        <div className="modal-overlay open" style={{ zIndex: 100000, padding: 20, alignItems: 'center', overflow: 'hidden' }} onClick={() => setTrackingModalData(null)}>
-          <div className="modal" style={{ width: 'min(540px, calc(100vw - 32px))', maxHeight: 'calc(100vh - 40px)', display: 'flex', flexDirection: 'column', overflow: 'hidden', margin: 0 }} onClick={e => e.stopPropagation()}>
+        <div className="modal-overlay open" style={{ zIndex: 100000, padding: 20, alignItems: 'center', overflow: 'hidden' }} onClick={() => setTrackingSelection(null)}>
+          <div className="modal" role="dialog" aria-modal="true" aria-label="Application status" style={{ width: 'min(540px, calc(100vw - 32px))', maxHeight: 'calc(100vh - 40px)', display: 'flex', flexDirection: 'column', overflow: 'hidden', margin: 0 }} onClick={e => e.stopPropagation()}>
             <div className="modal-header" style={{ flexShrink: 0 }}>
               <div className="modal-title">Application Status</div>
-              <button className="modal-close" aria-label="Close application status" onClick={() => setTrackingModalData(null)}>{'\u00D7'}</button>
+              <button className="modal-close" aria-label="Close application status" onClick={() => setTrackingSelection(null)}>{'\u00D7'}</button>
             </div>
             <div className="modal-body" style={{ overflowY: 'auto', minHeight: 0, overscrollBehavior: 'contain' }}>
               <div style={{ padding: 16, background: 'rgba(255,255,255,.03)', borderRadius: 'var(--radius)', border: '1px solid var(--border)', marginBottom: 20 }}>
@@ -3620,7 +3487,7 @@ export default function PublicMapPage({ active, role, userInfo, account, onAccou
                     <div style={{ fontSize: 16, fontWeight: 700, color: 'var(--text-primary)' }}>{trackingModalData.type}</div>
                     <div style={{ fontSize: 12, color: 'var(--text-muted)', marginTop: 4 }}>ID: {trackingModalData.id}</div>
                   </div>
-                  <span style={{ fontSize: 11, fontWeight: 700, color: trackingModalData.statusColor, background: trackingModalData.statusBg, border: `1px solid ${trackingModalData.statusBorder}`, borderRadius: '999px', padding: '4px 10px' }}>{trackingModalData.status}</span>
+                  <CitizenTrackingStatus item={trackingModalData} />
                 </div>
                 <div style={{ fontSize: 12, color: 'var(--text-secondary)' }}>
                   <div><strong style={{color: 'var(--text-primary)'}}>For:</strong> {trackingModalData.deceased || 'N/A'}</div>
@@ -3628,7 +3495,11 @@ export default function PublicMapPage({ active, role, userInfo, account, onAccou
                     <div style={{marginTop: 6}}><strong style={{color: 'var(--text-primary)'}}>Detail:</strong> {trackingModalData.detail}</div>
                   )}
                   
-                  {['for_interview', 'scheduled'].includes(trackingModalData.rawStatus) && trackingModalData.interviewDate && (
+                  {trackingModalData.assignmentLocation && (
+                    <div style={{ marginTop: 6, overflowWrap: 'anywhere' }}><strong>Burial location:</strong> {trackingModalData.assignmentLocation}</div>
+                  )}
+
+                  {trackingModalData.rawStatus === 'for_interview' && trackingModalData.interviewDate && (
                     <div style={{ padding: '12px 16px', background: 'rgba(16,185,129,.08)', border: '1px solid rgba(16,185,129,.2)', borderRadius: 'var(--radius)', marginTop: 16 }}>
                       <div style={{ fontSize: 11, color: 'var(--emerald)', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.5px', marginBottom: 6 }}>Physical Document Verification / Interview · Scheduled</div>
                       <div style={{ fontSize: 20, fontWeight: 800, color: 'var(--text-primary)', marginBottom: 4 }}>{trackingModalData.interviewDate} at {trackingModalData.interviewTime}</div>
@@ -3668,7 +3539,7 @@ export default function PublicMapPage({ active, role, userInfo, account, onAccou
                                 try {
                                   await replaceBurialDocuments(trackingModalData.rawId, { [doc.document_type]: file });
                                   showToast('Replacement uploaded and returned to pending review.', 'success');
-                                  setTrackingModalData(null);
+                                  setTrackingSelection(null);
                                   fetchMyApps();
                                 } catch (err) { showToast(err.message, 'error'); }
                               }}>Replace Document</button>
@@ -3682,31 +3553,29 @@ export default function PublicMapPage({ active, role, userInfo, account, onAccou
               )}
 
               {trackingModalData.rawStatus === 'action_required' && <DocumentCorrections key={trackingModalData.rawId} application={trackingModalData} onSaved={() => {
-                showToast('Corrected documents uploaded. Awaiting office review.', 'success'); setTrackingModalData(null); fetchMyApps();
+                showToast('Corrected documents uploaded. Awaiting office review.', 'success'); setTrackingSelection(null); fetchMyApps();
               }} />}
 
-              <div style={{ fontSize: 14, fontWeight: 700, color: 'var(--text-primary)', marginBottom: 16 }}>Progress Timeline</div>
-              
-              <div style={{ display: 'grid', gap: 16, position: 'relative' }}>
-                <div style={{ position: 'absolute', left: 5, top: 10, bottom: 10, width: 2, background: 'var(--border)', zIndex: 0 }} />
-                
-                {[
-                  { step: 'Application Submitted', active: true, desc: 'Received successfully' },
-                  { step: 'Document Review', active: !['pending_review', 'pending', 'review'].includes(trackingModalData.rawStatus), desc: trackingModalData.rawStatus === 'action_required' ? 'Issue detected' : (trackingModalData.rawStatus === 'rejected' ? 'Application denied' : (trackingModalData.rawStatus === 'cancelled' ? 'Cancelled by user' : 'Documents verified')) },
-                  { step: "Interview", active: ['scheduled', 'fully_approved', 'slot_assigned'].includes(trackingModalData.rawStatus), desc: trackingModalData.rawStatus === 'scheduled' ? 'Interview scheduled' : (['fully_approved', 'slot_assigned'].includes(trackingModalData.rawStatus) ? 'Interview completed' : 'Pending schedule') },
-                  { step: 'Final Approval & Assignment', active: ['fully_approved', 'slot_assigned'].includes(trackingModalData.rawStatus), desc: ['fully_approved', 'slot_assigned'].includes(trackingModalData.rawStatus) ? 'Plot assigned and finalized' : 'Awaiting confirmation' },
-                ].map((stage, i) => (
-                  <div key={stage.step} style={{ display: 'flex', gap: 16, alignItems: 'flex-start', position: 'relative', zIndex: 1 }}>
-                    <div style={{ width: 12, height: 12, borderRadius: '50%', background: stage.active ? (stage.desc.includes('denied') || stage.desc.includes('Issue') ? 'var(--red)' : 'var(--emerald)') : 'var(--bg-card)', border: `2px solid ${stage.active ? (stage.desc.includes('denied') || stage.desc.includes('Issue') ? 'var(--red)' : 'var(--emerald)') : 'var(--border)'}`, marginTop: 4, flexShrink: 0 }} />
-                    <div>
-                      <div style={{ fontSize: 13, fontWeight: 700, color: stage.active ? 'var(--text-primary)' : 'var(--text-muted)' }}>{stage.step}</div>
-                      <div style={{ fontSize: 11, color: stage.active ? (stage.desc.includes('denied') || stage.desc.includes('Issue') ? 'var(--red)' : 'var(--emerald)') : 'var(--text-secondary)', marginTop: 4 }}>
-                        {stage.active ? stage.desc : 'Pending'}
-                      </div>
-                    </div>
+              {trackingModalData.type === 'Burial Application' && (
+                <>
+                  <div style={{ fontSize: 14, fontWeight: 700, color: 'var(--text-primary)', marginBottom: 16 }}>Progress Timeline</div>
+                  <div style={{ display: 'grid', gap: 16, position: 'relative' }}>
+                    <div style={{ position: 'absolute', left: 5, top: 10, bottom: 10, width: 2, background: 'var(--border)' }} />
+                    {burialTrackingTimeline(trackingModalData).map(stage => {
+                      const tone = stage.attention ? 'var(--red)' : 'var(--emerald)';
+                      return (
+                        <div key={stage.label} style={{ display: 'flex', gap: 16, alignItems: 'flex-start', position: 'relative' }}>
+                          <div aria-hidden="true" style={{ width: 12, height: 12, borderRadius: '50%', background: stage.reached ? tone : 'var(--bg-card)', border: `2px solid ${stage.reached ? tone : 'var(--border)'}`, marginTop: 4, flexShrink: 0 }} />
+                          <div>
+                            <div style={{ fontSize: 13, fontWeight: 700, color: stage.reached ? 'var(--text-primary)' : 'var(--text-muted)' }}>{stage.label}</div>
+                            <div style={{ fontSize: 11, color: stage.reached ? tone : 'var(--text-secondary)', marginTop: 4 }}>{stage.detail}</div>
+                          </div>
+                        </div>
+                      );
+                    })}
                   </div>
-                ))}
-              </div>
+                </>
+              )}
             </div>
           </div>
         </div>

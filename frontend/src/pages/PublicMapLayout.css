@@ -69,15 +69,19 @@ body:has(#screen-public.active.is-navigating) .pwa-install-banner { display: non
 }
 
 #screen-public.is-navigating .grave-panel.show { display: none !important; }
-#screen-public .live-nav-overlay { flex-wrap: wrap; gap: 12px; max-width: min(440px, calc(100vw - 32px)); max-height: 45vh; max-height: 45dvh; overflow-y: auto; overscroll-behavior: contain; box-sizing: border-box; }
+#screen-public .live-nav-overlay { flex-wrap: wrap; gap: 10px; max-width: min(440px, calc(100vw - 32px)); max-height: min(30vh, 280px); max-height: min(30dvh, 280px); overflow-y: auto; overscroll-behavior: contain; box-sizing: border-box; }
 #screen-public .nav-trip-summary { flex: 1; min-width: 0; }
+#screen-public .nav-eta-row { display: flex; align-items: center; gap: 8px; min-width: 0; }
+#screen-public .nav-origin-check { display: grid; place-items: center; flex: 0 0 20px; width: 20px; height: 20px; border: 2px solid #4285f4; border-radius: 50%; color: #4285f4; font-size: 13px; font-weight: 800; line-height: 1; }
+#screen-public .nav-eta-row .nav-eta-text { min-width: 0; }
 #screen-public .nav-eta-text { color: #1d4ed8; }
 [data-theme='dark'] #screen-public .nav-eta-text { color: #93c5fd; }
 #screen-public .nav-dist-text span { font-size: 12px; font-weight: normal; }
-#screen-public .route-camera-actions { flex: 0 0 100%; display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); gap: 8px; border-top: 1px solid var(--border); padding-top: 12px; }
-#screen-public .route-camera-hint { grid-column: 1 / -1; color: var(--text-secondary); font-size: 11px; line-height: 1.5; }
+#screen-public .route-camera-actions { flex: 0 0 100%; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px; border-top: 1px solid var(--border); padding-top: 9px; }
+#screen-public .route-camera-hint { grid-column: 1 / -1; color: var(--text-secondary); font-size: 11px; line-height: 1.4; }
+#screen-public .route-status { position: sticky; top: -9px; z-index: 1; padding: 3px 0 5px; background: var(--bg-card); }
 #screen-public .route-status { font-size: 12px; }
-#screen-public .navigation-route-options { grid-column: 1 / -1; padding: 3px 0 6px; }
+#screen-public .navigation-route-options { grid-column: 1 / -1; padding: 0 0 3px; }
 #screen-public .navigation-route-legend { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 18px; color: var(--text-secondary); font-size: 10px; }
 #screen-public .navigation-route-legend > span, #screen-public .navigation-route-choice-heading { display: flex; align-items: center; gap: 7px; }
 #screen-public .navigation-route-options i { display: inline-block; width: 22px; flex: 0 0 22px; border-top: 3px solid #1d4ed8; border-radius: 2px; }
@@ -91,10 +95,11 @@ body:has(#screen-public.active.is-navigating) .pwa-install-banner { display: non
 #screen-public .navigation-map-route-label::after { content: ''; position: absolute; left: calc(50% - 5px); bottom: -5px; width: 8px; height: 8px; transform: rotate(45deg); background: #1d4ed8; border-right: 1px solid #1e3a8a; border-bottom: 1px solid #1e3a8a; }
 #screen-public .navigation-map-route-label.is-optional::after { top: -5px; bottom: auto; transform: rotate(225deg); background: #fff; border-color: #bfdbfe; }
 #screen-public .navigation-map-route-label:focus-visible { outline: 3px solid #93c5fd; outline-offset: 3px; }
-#screen-public .navigation-route-choices { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-top: 10px; }
-#screen-public .navigation-route-choices button { display: grid; gap: 8px; min-width: 0; min-height: 66px; padding: 11px 10px; font: inherit; text-align: left; border: 1px solid var(--border); border-radius: 10px; background: var(--bg-card); color: var(--text-primary); cursor: pointer; }
-#screen-public .navigation-route-choices button[aria-pressed='true'] { border-color: #3b82f6; background: color-mix(in srgb, #3b82f6 9%, var(--bg-card)); }
+#screen-public .navigation-route-choices { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-top: 0; }
+#screen-public .navigation-route-choices button { display: grid; gap: 6px; min-width: 0; min-height: 58px; padding: 9px 10px; font: inherit; text-align: left; border: 1px solid var(--border); border-radius: 11px; background: var(--bg-surface); color: var(--text-primary); cursor: pointer; box-shadow: 0 2px 8px rgba(15, 35, 55, .08); transition: border-color .2s ease, background .2s ease, transform .2s ease; }
+#screen-public .navigation-route-choices button[aria-pressed='true'] { border-color: #3b82f6; background: color-mix(in srgb, #3b82f6 10%, var(--bg-card)); box-shadow: 0 3px 10px rgba(59, 130, 246, .16); }
 #screen-public .navigation-route-choices button:hover { border-color: #3b82f6; }
+#screen-public .navigation-route-choices button:active { transform: translateY(1px); }
 #screen-public .navigation-route-choices button:disabled { opacity: .65; cursor: wait; }
 #screen-public .navigation-route-choices button:focus-visible { outline: 2px solid #3b82f6; outline-offset: 3px; }
 #screen-public .navigation-route-choice-heading { font-size: 11px; font-weight: 650; }
@@ -105,7 +110,9 @@ body:has(#screen-public.active.is-navigating) .pwa-install-banner { display: non
 #screen-public .route-details summary { padding: 10px 0; color: var(--text-secondary); font-size: 12px; font-weight: 600; cursor: pointer; }
 #screen-public .route-details summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 4px; }
 #screen-public .route-details p { margin: 0 0 8px; overflow-wrap: anywhere; }
-#screen-public .route-camera-actions .btn { min-height: 44px; white-space: normal; justify-content: center; font-size: 12px; }
+#screen-public .route-camera-actions .btn { min-width: 0; min-height: 42px; width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; justify-content: center; font-size: 11px; font-weight: 700; letter-spacing: .01em; border-radius: 11px; }
+#screen-public .route-camera-actions .arrival-reopen { grid-column: 1 / -1; position: sticky; bottom: 0; z-index: 2; min-height: 46px; border-color: var(--accent) !important; background: var(--accent) !important; color: var(--text-on-accent, #fff) !important; box-shadow: 0 -8px 18px color-mix(in srgb, var(--bg-card) 88%, transparent), 0 4px 14px color-mix(in srgb, var(--accent) 24%, transparent); font-size: 12px; }
+#screen-public .route-camera-actions .arrival-reopen:hover { background: var(--accent-dark) !important; border-color: var(--accent-dark) !important; }
 #screen-public .nav-header-overlay .gp-close { color: var(--text-primary) !important; background: var(--bg-surface) !important; }
 
 #screen-public #public-map { background: var(--bg-surface, #edf4f8) !important; }

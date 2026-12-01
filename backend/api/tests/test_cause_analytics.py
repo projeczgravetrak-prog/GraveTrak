@@ -88,6 +88,24 @@ def test_date_of_death_controls_months_and_closed_or_future_records_are_excluded
     assert get(client, start_date='2025-12-15', end_date='2026-01-31')['summary']['chart_records'] == 1
 
 
+def test_all_recorded_years_include_older_applications_and_keep_confirmation_rules(analytics):
+    client, _ = analytics
+    record('IMPORTED', death=date(2015, 1, 2), status='completed')
+    record('WITHOUT-CAUSE', death=date(2016, 2, 1), status='completed', state='missing')
+    record('CURRENT')
+    record('REJECTED-OLD', death=date(2010, 5, 3), status='rejected')
+    record('FUTURE', death=date(2026, 11, 17))
+
+    result = get(client, period='all')
+    assert result['filters']['start_date'] == '2015-01-02'
+    assert result['filters']['end_date'] == TODAY.isoformat()
+    assert result['summary']['cohort_records'] == 3
+    assert result['summary']['chart_records'] == 2
+    assert result['summary']['not_recorded'] == 1
+    assert result['trend']['rows'][0]['total'] == 1
+    assert get(client)['summary']['chart_records'] == 1
+
+
 def test_shared_age_sex_cause_filters_and_actual_age_at_death(analytics):
     client, _ = analytics
     record('BIRTHDAY', birth=date(1960, 3, 6), age=99)  # Actual age 65, not the stale recorded age.

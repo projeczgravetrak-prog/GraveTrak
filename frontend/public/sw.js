@@ -1,5 +1,5 @@
 /* GraveTrak Progressive Web App (PWA) Service Worker */
-const CACHE_NAME = 'gravetrak-v13-live-routing-bypass';
+const CACHE_NAME = 'gravetrak-v14-private-data-bypass';
 const TILES_CACHE_NAME = 'gravetrak-tiles-v1';
 
 const PRECACHE_URLS = [
@@ -49,6 +49,10 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
+  if (url.pathname.startsWith('/api/') || url.pathname.startsWith('/media/') || request.headers.has('Authorization')) {
+    return;
+  }
+
   // Directions contain live coordinates. Do not retain them in the static
   // asset cache or serve an old route when the walking service is offline.
   if (url.hostname === 'routing.openstreetmap.de' || url.hostname === 'router.project-osrm.org') {
@@ -86,12 +90,6 @@ self.addEventListener('fetch', (event) => {
         }
       })
     );
-    return;
-  }
-
-  // Account data and documents must never fall back to another session's
-  // response. Activation above removes the old shared API cache.
-  if (url.pathname.startsWith('/api/')) {
     return;
   }
 

@@ -8,6 +8,7 @@
 .burial-application .progress-step.complete .step-marker { color: var(--accent); border-color: color-mix(in srgb, var(--accent) 30%, var(--border)); background: color-mix(in srgb, var(--accent) 8%, var(--bg-card)); }
 .burial-application .step-label { font-size: 12px; line-height: 1.4; }
 .burial-application .application-step { gap: 24px; }
+.burial-application .application-draft-note { margin: 0; color: var(--text-secondary); font-size: 12px; line-height: 1.5; }
 .burial-application h2 { margin: 0; font-size: 17px; line-height: 1.4; color: var(--text-primary); }
 .burial-application .application-section-intro > p, .burial-application .application-section-heading p { margin: 6px 0 0; font-size: 13px; line-height: 1.6; color: var(--text-secondary); }
 .burial-application .application-format-note { margin-top: 14px; color: var(--text-secondary); font-size: 12px; line-height: 1.7; }

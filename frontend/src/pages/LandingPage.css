@@ -60,6 +60,11 @@ html.landing-page-active, html.landing-page-active body { height: auto; min-heig
 .landing-page .landing-nav-links button:hover { color: var(--primary-dark); }
 .landing-page .landing-nav-links button:hover::after { transform: scaleX(1); }
 .landing-page .landing-login { white-space: nowrap; }
+.landing-page .landing-nav-actions { gap: 12px; }
+.landing-page .landing-theme-toggle { display: inline-flex; flex: 0 0 44px; align-items: center; justify-content: center; width: 44px; min-width: 44px; height: 44px; padding: 10px; border: 1px solid transparent; border-radius: 10px; background: transparent; color: var(--muted); }
+.landing-page .landing-theme-toggle:hover { background: var(--primary-light); }
+.landing-page .landing-theme-toggle:disabled { cursor: progress; opacity: .6; }
+.landing-page .landing-theme-error { margin: 16px max(20px, calc((100% - 1144px) / 2)); padding: 12px 16px; border: 1px solid var(--red); border-radius: 10px; color: var(--red); background: var(--red-glow); font-size: 13px; line-height: 1.6; }
 
 /* ── Buttons ── */
 .landing-page .primary-cta, .landing-page .landing-map-button, .landing-page .secondary-cta { min-height: 44px; padding: 12px 18px; border-radius: 10px; font-size: 14px; font-weight: 600; transition: all 0.25s cubic-bezier(0.16, 1, 0.3, 1); }
@@ -91,7 +96,7 @@ html.landing-page-active, html.landing-page-active body { height: auto; min-heig
 .landing-page .hero-search-input:focus-within { border-color: var(--primary); box-shadow: 0 4px 20px #1687c918; }
 .landing-page .hero-search-input svg { flex: 0 0 20px; color: var(--muted); transition: color 0.2s; }
 .landing-page .hero-search-input:focus-within svg { color: var(--primary); }
-.landing-page .hero-search-input input { flex: 1; border: 0; outline: none; font-size: 14px; font-family: inherit; color: var(--ink); background: transparent; min-height: 38px; }
+.landing-page .hero-search-input input { flex: 1; min-width: 0; border: 0; outline: none; font-size: 14px; font-family: inherit; color: var(--ink); background: transparent; min-height: 38px; }
 .landing-page .hero-search-input input::placeholder { color: #94afc0; }
 .landing-page .hero-search-btn { flex: 0 0 auto; min-height: 40px; padding: 0 18px; border: 0; border-radius: 10px; background: var(--primary); color: white; font-size: 13px; font-weight: 600; font-family: inherit; cursor: pointer; transition: background 0.2s, transform 0.2s; }
 .landing-page .hero-search-btn:hover { background: var(--primary-dark); transform: scale(1.04); }
@@ -296,7 +301,7 @@ html.landing-page-active, html.landing-page-active body { height: auto; min-heig
   .landing-page .landing-mobile-links button { flex: 0 0 auto; min-height: 44px; padding: 8px 10px; color: var(--primary-dark); background: var(--primary-light); border: 1px solid #d8e7f0; border-radius: 8px; font-size: 12px; }
   .landing-page .landing-login { min-height: 44px; }
   .landing-page .landing-brand { font-size: 20px; }
-  .landing-page .hero-section { grid-template-columns: 1fr; padding: 30px 20px 40px; gap: 28px; }
+  .landing-page .hero-section { grid-template-columns: minmax(0, 1fr); padding: 30px 20px 40px; gap: 28px; }
   .landing-page .hero-copy { min-height: auto; }
   .landing-page h1 { letter-spacing: -1.5px; }
   .landing-page .hero-visual { padding: 16px; }
@@ -323,6 +328,13 @@ html.landing-page-active, html.landing-page-active body { height: auto; min-heig
   .announcement-bar { font-size: 12px; padding: 8px 16px; }
 }
 
+@media (max-width: 380px) {
+  .landing-page .landing-nav { padding-inline: 16px; gap: 8px; }
+  .landing-page .landing-brand { font-size: 18px; gap: 7px; }
+  .landing-page .brand-mark { width: 36px; height: 36px; flex-basis: 36px; }
+  .landing-page .landing-nav-actions { gap: 8px; }
+}
+
 /* ── Reduced Motion ── */
 @media (prefers-reduced-motion: reduce) {
   .landing-page *, .landing-page *::before, .landing-page *::after { transition: none !important; animation: none !important; scroll-behavior: auto !important; }
@@ -330,3 +342,84 @@ html.landing-page-active, html.landing-page-active body { height: auto; min-heig
   .hero-anim, .hero-anim-visual { opacity: 1; }
   .floating-back-to-top.visible { opacity: 1; visibility: visible; transform: none; }
 }
+
+/* The landing page shares the app's saved charcoal theme. Photos stay natural. */
+[data-theme="dark"] .landing-page {
+  --primary: var(--text-accent);
+  --primary-dark: var(--text-primary);
+  --primary-light: var(--bg-elevated);
+  --accent: var(--text-accent);
+  --accent-dark: var(--accent-solid-hover);
+  --ink: var(--text-primary);
+  --muted: var(--text-secondary);
+  background: var(--bg-base);
+}
+[data-theme="dark"] .landing-page .landing-nav-wrapper { background: var(--bg-glass); border-color: var(--border); }
+[data-theme="dark"] .landing-page .landing-theme-toggle { color: var(--text-secondary); }
+[data-theme="dark"] .landing-page .landing-theme-toggle:hover { background: var(--bg-card-hover); color: var(--text-primary); }
+[data-theme="dark"] .landing-page .landing-mobile-links { border-color: var(--border); }
+[data-theme="dark"] .landing-page .landing-mobile-links button { background: var(--bg-card); border-color: var(--border); color: var(--text-secondary); }
+[data-theme="dark"] .landing-page .landing-skip-link { background: var(--bg-card); }
+[data-theme="dark"] .landing-page h1 em { color: var(--text-primary); }
+[data-theme="dark"] .landing-page :is(.primary-cta, .landing-map-button, .hero-search-btn, .floating-back-to-top) { background: var(--accent-solid); border-color: var(--accent-solid); color: #fff; box-shadow: var(--shadow-sm); }
+[data-theme="dark"] .landing-page :is(.primary-cta, .landing-map-button, .hero-search-btn, .floating-back-to-top):hover { background: var(--accent-solid-hover); border-color: var(--accent-solid-hover); box-shadow: var(--shadow); animation: none; }
+[data-theme="dark"] .landing-page .secondary-cta { background: var(--bg-card); border-color: var(--border); color: var(--text-primary); }
+[data-theme="dark"] .landing-page .secondary-cta:hover { background: var(--bg-card-hover); }
+[data-theme="dark"] .landing-page .hero-search-input { background: var(--bg-input); border-color: var(--border); box-shadow: var(--shadow-sm); }
+[data-theme="dark"] .landing-page .hero-search-input:focus-within { border-color: var(--primary); box-shadow: 0 0 0 3px var(--accent-glow); }
+[data-theme="dark"] .landing-page .hero-search-input input::placeholder { color: var(--text-muted); }
+[data-theme="dark"] .landing-page .hero-visual { background: var(--bg-surface); border-color: var(--border); box-shadow: var(--shadow); }
+[data-theme="dark"] .landing-page :is(.hero-photo-card, .cemetery-photo-card) { background: var(--bg-elevated); box-shadow: var(--shadow-sm); }
+[data-theme="dark"] .landing-page .hero-photo-card::after { background: linear-gradient(to top, rgba(0,0,0,.78), transparent 75%); }
+[data-theme="dark"] .landing-page .cemetery-photo-card figcaption { background: linear-gradient(to top, rgba(0,0,0,.78), transparent); }
+[data-theme="dark"] .landing-page .preview-tabs button { background: var(--bg-card); border-color: var(--border); color: var(--text-secondary); }
+[data-theme="dark"] .landing-page .preview-tabs button[aria-pressed="true"] { background: var(--bg-elevated); border-color: var(--primary); color: var(--primary); }
+[data-theme="dark"] .landing-page .preview-caption { background: var(--bg-elevated); }
+[data-theme="dark"] .landing-page .preview-open:hover { background: var(--accent-solid); color: #fff; }
+[data-theme="dark"] .landing-page .stats-bar-inner { background: var(--bg-card); border: 1px solid var(--border); box-shadow: var(--shadow); }
+[data-theme="dark"] .landing-page .stat-item span { color: var(--text-secondary); }
+[data-theme="dark"] .landing-page .stat-item strong > span { font-size: inherit; color: inherit; }
+[data-theme="dark"] .landing-page .landing-section:nth-of-type(even),
+[data-theme="dark"] .landing-page :is(.process-section, .requirements-section, .landing-section.contact-section, .landing-section.testimonials-section, .landing-footer) { background: var(--bg-surface); }
+[data-theme="dark"] .landing-page .announcement-bar { background: var(--bg-elevated); }
+[data-theme="dark"] .landing-page :is(.feature-card, .coverage-card, .requirements-card, .contact-item, .testimonial-card) { background: var(--bg-card); border-color: var(--border); box-shadow: var(--shadow-sm); }
+[data-theme="dark"] .landing-page :is(.feature-card, .coverage-card, .requirements-card, .contact-item, .testimonial-card):hover { background: var(--bg-card); box-shadow: var(--shadow); }
+[data-theme="dark"] .landing-page .feature-card:hover .feature-icon,
+[data-theme="dark"] .landing-page .contact-item:hover .contact-icon { background: var(--accent-solid); color: #fff; }
+[data-theme="dark"] .landing-page :is(.process-section .eyebrow, .process-step span, .testimonials-section .eyebrow, .testimonial-quote-mark) { color: var(--primary); }
+[data-theme="dark"] .landing-page :is(.process-step p, .testimonials-section .section-heading > p, .testimonial-card p, .landing-footer p, .landing-footer small) { color: var(--text-secondary); }
+[data-theme="dark"] .landing-page .testimonial-card footer span { color: var(--text-muted); }
+[data-theme="dark"] .landing-page .testimonial-card::before { background: var(--primary); }
+[data-theme="dark"] .landing-page .testimonial-avatar { background: var(--bg-elevated); }
+[data-theme="dark"] .landing-page .requirements-card li,
+[data-theme="dark"] .landing-page .faq-list details { border-color: var(--border); }
+[data-theme="dark"] .landing-page .requirements-card li:hover,
+[data-theme="dark"] .landing-page .faq-list details:hover { background: var(--bg-card-hover); }
+[data-theme="dark"] .landing-page .faq-list details[open] summary::before { background: var(--accent-solid); color: #fff; }
+[data-theme="dark"] .landing-page .landing-footer { border-top: 1px solid var(--border); }
+[data-theme="dark"] .landing-page .footer-bottom { border-color: var(--border); }
+
+/* Theme the preview chrome and illustration without changing map geometry. */
+[data-theme="dark"] .landing-page :is(.layout-sheet, .layout-dialog, .layout-dialog-viewport) { background: var(--bg-input); border-color: var(--border); color: var(--text-primary); }
+[data-theme="dark"] .landing-page :is(.layout-expand, .layout-close, .layout-dialog-toolbar button) { background: var(--bg-card); border-color: var(--border); color: var(--text-primary); box-shadow: var(--shadow-sm); }
+[data-theme="dark"] .landing-page .layout-expand:hover { background: var(--bg-card-hover); }
+[data-theme="dark"] .landing-page .layout-dialog::backdrop { background: rgba(0,0,0,.68); }
+[data-theme="dark"] .landing-page .layout-dialog-toolbar { background: var(--bg-elevated); border-color: var(--border); }
+[data-theme="dark"] .landing-page .layout-dialog h2 { color: var(--text-primary); }
+[data-theme="dark"] .landing-page :is(.layout-legend, .layout-dialog header p, .layout-dialog footer p) { color: var(--text-muted); }
+[data-theme="dark"] .landing-page .layout-dialog footer { border-color: var(--border); }
+[data-theme="dark"] .landing-page .cemetery-layout-preview > rect:first-of-type { fill: var(--bg-input); }
+[data-theme="dark"] .landing-page .cemetery-layout-preview :is(.layout-kicker, .layout-footnote, .layout-scale text) { fill: var(--text-muted); }
+[data-theme="dark"] .landing-page .cemetery-layout-preview .layout-scale path { stroke: var(--text-muted); }
+[data-theme="dark"] .landing-page .cemetery-layout-preview .layout-north { fill: var(--text-primary); }
+[data-theme="dark"] .landing-page .cemetery-layout-preview .layout-compass path:first-of-type { fill: #CBD6CE; }
+[data-theme="dark"] .landing-page .cemetery-layout-preview .layout-compass path:last-of-type { fill: #7A9482; }
+[data-theme="dark"] .landing-page .cemetery-layout-preview .layout-boundary { fill: #2B3931; stroke: #7B9885; }
+[data-theme="dark"] .landing-page .cemetery-layout-preview .layout-section { fill: #405849; stroke: #9CB49F; }
+[data-theme="dark"] .landing-page .cemetery-layout-preview .layout-cells { fill: #D3DECE; stroke: #728B79; }
+[data-theme="dark"] .landing-page .cemetery-layout-preview .layout-pathway-edge { stroke: #405046; }
+[data-theme="dark"] .landing-page .cemetery-layout-preview .layout-pathway { stroke: #B8C6BC; }
+[data-theme="dark"] .landing-page .legend-section { background: #405849; border-color: #9CB49F; }
+[data-theme="dark"] .landing-page .legend-path { background: #B8C6BC; border-color: #405046; }
+[data-theme="dark"] .landing-page .cemetery-layout-preview .layout-entrance rect { fill: var(--bg-card); stroke: #8E6657; }
+[data-theme="dark"] .landing-page .cemetery-layout-preview .layout-entrance text { fill: #E0B29F; }

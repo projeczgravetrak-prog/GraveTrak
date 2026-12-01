@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { fetchCitizenRequests } from '../api.js';
+import { getAuthToken } from '../utils/shared/authSession.js';
 
 export default function useCitizenRequests(enabled) {
-  const token = enabled ? (localStorage.getItem('authToken') || localStorage.getItem('token')) : null;
+  const token = enabled ? getAuthToken() : null;
   const [state, setState] = useState({ token: null, rows: [], error: '' });
   const [revision, setRevision] = useState(0);
   const refresh = useCallback(() => setRevision(value => value + 1), []);

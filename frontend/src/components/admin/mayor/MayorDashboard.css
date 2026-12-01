@@ -52,7 +52,10 @@
   #panel-mayor-dash .mayor-summary-card[data-tone="amber"] { --metric-color: #a9670a; }
   #panel-mayor-dash .mayor-summary-card[data-tone="violet"] { --metric-color: #6d5ac5; }
   #panel-mayor-dash .mayor-summary-card[data-tone="green"] { --metric-color: #21806a; }
-  [data-theme="dark"] #panel-mayor-dash .mayor-summary-card { --metric-color: #73c8f1; }
+  [data-theme="dark"] #panel-mayor-dash .mayor-dashboard-content { background: var(--bg-base); }
+  [data-theme="dark"] #panel-mayor-dash .mayor-summary-card { --metric-color: var(--text-primary); background: var(--bg-card); }
+  [data-theme="dark"] #panel-mayor-dash .mayor-scope-note,
+  [data-theme="dark"] #panel-mayor-dash .mayor-activity-column > .mayor-stat-card > div:first-child { background: var(--bg-elevated); }
   [data-theme="dark"] #panel-mayor-dash .mayor-summary-card[data-tone="amber"] { --metric-color: #f2c16b; }
   [data-theme="dark"] #panel-mayor-dash .mayor-summary-card[data-tone="violet"] { --metric-color: #c1b2ff; }
   [data-theme="dark"] #panel-mayor-dash .mayor-summary-card[data-tone="green"] { --metric-color: #84d6b9; }
@@ -60,7 +63,7 @@
   #panel-mayor-dash .mayor-summary-icon { flex: 0 0 34px; height: 34px; display: grid; place-items: center; border: 1px solid color-mix(in srgb, var(--metric-color) 16%, transparent); border-radius: 10px; color: var(--metric-color); background: color-mix(in srgb, var(--metric-color) 9%, var(--bg-card)); }
   #panel-mayor-dash .mayor-summary-icon svg { width: 19px; height: 19px; }
   #panel-mayor-dash .mayor-summary-label { min-width: 0; color: var(--text-secondary); font-size: 12px; font-weight: 650; line-height: 1.45; }
-  #panel-mayor-dash .mayor-summary-value { margin-bottom: 8px; color: var(--metric-color); font-size: clamp(30px, 2.8vw, 38px); line-height: 1.15; font-weight: 750; letter-spacing: -.9px; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+  #panel-mayor-dash .mayor-summary-value { margin-bottom: 8px; color: var(--text-primary); font-size: clamp(30px, 2.8vw, 38px); line-height: 1.15; font-weight: 750; letter-spacing: -.9px; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
   #panel-mayor-dash .mayor-summary-card:nth-child(-n+3) .mayor-summary-value { font-size: clamp(32px, 3vw, 42px); }
   #panel-mayor-dash .mayor-summary-note { margin-top: auto; color: var(--text-muted); font-size: 12px; line-height: 1.55; }
   #panel-mayor-dash .mayor-stat-card { box-shadow: 0 3px 14px rgba(18, 51, 93, .055); }

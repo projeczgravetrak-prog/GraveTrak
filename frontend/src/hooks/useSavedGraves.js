@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
 import { fetchSavedGraves, saveLovedOne, removeLovedOne } from '../api.js';
+import { getAuthToken } from '../utils/shared/authSession.js';
 
 export const savedGraveKey = (grave) => `${grave.cemeteryMap || grave.cemetery_map || 'old'}:${grave.grave_id || grave.id}`;
 
 export default function useSavedGraves(enabled) {
-  const token = enabled ? localStorage.getItem('authToken') : null;
+  const token = enabled ? getAuthToken() : null;
   const identity = useRef(token);
   identity.current = token;
   const [state, setState] = useState({ token: null, items: [], loading: true, error: '' });

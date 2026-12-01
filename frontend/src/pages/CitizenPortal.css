@@ -5,6 +5,7 @@
   --citizen-line: color-mix(in srgb, var(--border) 75%, transparent);
   --citizen-shadow: 0 4px 20px rgba(20, 48, 70, .09);
 }
+[data-theme="dark"] #screen-public.user-logged-in { --citizen-soft: var(--bg-elevated); --citizen-line: var(--border); --citizen-shadow: var(--shadow); }
 #screen-public.user-logged-in .citizen-sidebar {
   background: var(--citizen-surface) !important;
   border-right: 1px solid var(--citizen-line);
@@ -25,9 +26,8 @@
 #screen-public.user-logged-in .citizen-sidebar .pub-nav-item.active::before { content: ''; position: absolute; left: -1px; top: 16px; bottom: 16px; width: 3px; border-radius: 4px; background: var(--accent); }
 #screen-public.user-logged-in .citizen-sidebar .nav-icon { flex-shrink: 0; width: 32px; height: 32px; border-radius: 9px; }
 #screen-public.user-logged-in .citizen-sidebar .active .nav-icon { color: var(--accent); background: color-mix(in srgb, var(--accent) 10%, transparent); }
-.citizen-nav-copy { display: grid; gap: 4px; min-width: 0; }
+.citizen-nav-copy { display: block; min-width: 0; }
 #screen-public.user-logged-in .citizen-sidebar .nav-label { font-size: calc(13px * var(--user-text-scale, 1)); font-weight: 650; letter-spacing: -.1px; }
-.citizen-nav-description { font-size: calc(10.5px * var(--user-text-scale, 1)); color: var(--text-muted); line-height: 1.35; }
 #screen-public.user-logged-in .citizen-sidebar .pub-sidebar-footer { padding: 16px; background: var(--citizen-soft); border-top: 1px solid var(--citizen-line); }
 #screen-public.user-logged-in .citizen-sidebar .avatar { flex-shrink: 0; width: 36px; height: 36px; border-radius: 11px; background: var(--accent); color: #fff; box-shadow: none; }
 .citizen-account-copy { flex: 1; min-width: 0; }

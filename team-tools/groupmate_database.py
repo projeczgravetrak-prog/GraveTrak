@@ -135,9 +135,14 @@ def main():
             raise RuntimeError('Run SETUP-WINDOWS.ps1 first.')
         config = json.loads(CONFIG.read_text(encoding='utf-8'))
         secret = password()
+        env = local_environment(config, secret, args.enable_notifications)
+        # Apply pending schema/sequence repairs before serving requests. This
+        # is safe on an already-current database and prevents restored local
+        # PostgreSQL sequences from causing duplicate primary-key 500 errors.
+        subprocess.run(management_command('migrate', '--noinput'),
+                       cwd=ROOT / 'backend', env=env, check=True)
         subprocess.run(management_command('runserver', '127.0.0.1:8000'),
-                       cwd=ROOT / 'backend', env=local_environment(config, secret, args.enable_notifications),
-                       check=True)
+                       cwd=ROOT / 'backend', env=env, check=True)
 
 
 if __name__ == '__main__':

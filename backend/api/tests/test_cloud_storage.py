@@ -1,3 +1,5 @@
+from unittest.mock import patch
+
 from django.contrib.auth import get_user_model
 from django.core.exceptions import ImproperlyConfigured
 from django.core.files.base import ContentFile
@@ -29,9 +31,10 @@ class CloudStorageConfigurationTests(SimpleTestCase):
                 media_storage({**self.cloud_env(), **patch_values})
 
     def test_private_s3_settings_and_no_network_initialization(self):
-        from storages.backends.s3 import S3Storage
-        options = media_storage(self.cloud_env())['OPTIONS']
-        storage = S3Storage(**options)
+        with patch('socket.socket') as socket_factory:
+            options = media_storage(self.cloud_env())['OPTIONS']
+            from storages.backends.s3 import S3Storage
+            storage = S3Storage(**options)
         self.assertFalse(storage.file_overwrite)
         self.assertIsNone(storage.default_acl)
         self.assertIsNone(storage.custom_domain)
@@ -39,6 +42,10 @@ class CloudStorageConfigurationTests(SimpleTestCase):
         self.assertEqual(storage.location, '')
         self.assertEqual(storage.client_config.s3['addressing_style'], 'path')
         self.assertEqual(storage.client_config.signature_version, 's3v4')
+        # Botocore may probe a local ephemeral port while building its client;
+        # the important contract is that storage construction never connects.
+        socket_factory.return_value.connect.assert_not_called()
+        socket_factory.return_value.sendto.assert_not_called()
 
 
 class PathlessTestStorage(Storage):

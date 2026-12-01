@@ -24,6 +24,44 @@ from api.shared.roles import is_mayor
 
 
 class MayorApplicationActions:
+    def _cause_prediction_response(self, request, section):
+        from django.db import connection
+        from django.db.utils import OperationalError, ProgrammingError
+        from api.shared.office_audit import private_response
+        from .cause_forecasting import ForecastFilters, forecast_report
+        if not is_mayor(request.user) or not has_capability(request.user, 'generate_reports'):
+            return private_response(Response({'detail': 'Only authorized Mayor\u2019s Office users can view cause-of-death analytics.'}, status=403))
+        filters = ForecastFilters(data=request.query_params)
+        filters.is_valid(raise_exception=True)
+        try:
+            # A savepoint allows a safe schema diagnostic after a PostgreSQL error.
+            with transaction.atomic():
+                result = forecast_report(**filters.validated_data)
+        except (OperationalError, ProgrammingError):
+            if 'api_deathcertificatereview' not in connection.introspection.table_names():
+                return private_response(Response({'status': 'schema_unavailable',
+                    'detail': 'Cause-of-death analytics requires the existing death-certificate review migrations. An administrator must apply pending backend migrations before this module can read confirmed causes.'}, status=503))
+            raise
+        if section == 'history':
+            result = {'history': result['history'], 'warnings': result['warnings'],
+                'provenance': result['provenance'], 'is_synthetic': result['is_synthetic'],
+                'checked_at': result['checked_at']}
+        elif section == 'model-info':
+            result = {key: value for key, value in result.items() if key not in ('history', 'historical', 'forecast', 'options')}
+        return private_response(Response(result))
+
+    @action(detail=False, methods=['get'], url_path='cause-of-death-history')
+    def cause_of_death_history(self, request):
+        return self._cause_prediction_response(request, 'history')
+
+    @action(detail=False, methods=['get'], url_path='cause-of-death-forecast')
+    def cause_of_death_forecast(self, request):
+        return self._cause_prediction_response(request, 'forecast')
+
+    @action(detail=False, methods=['get'], url_path='cause-of-death-model-info')
+    def cause_of_death_model_info(self, request):
+        return self._cause_prediction_response(request, 'model-info')
+
     @action(detail=False, methods=['get'], url_path='cause-of-death-analytics')
     def cause_of_death_analytics(self, request):
         if not is_mayor(request.user) or not has_capability(request.user, 'generate_reports'):
@@ -333,6 +371,10 @@ class BurialDocumentViewSet(viewsets.ReadOnlyModelViewSet):
     serializer_class = BurialDocumentSerializer
     authentication_classes = [authentication.TokenAuthentication]
     permission_classes = [permissions.IsAuthenticated]
+
+    def finalize_response(self, request, response, *args, **kwargs):
+        from api.shared.office_audit import private_response
+        return private_response(super().finalize_response(request, response, *args, **kwargs))
 
     def get_queryset(self):
         user = self.request.user

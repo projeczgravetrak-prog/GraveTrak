@@ -29,18 +29,18 @@ function fixture(destination, source = 'gps') {
 
 test('GPS prompt shows the selected niche, cemetery, occupant, ID and level before confirming', () => {
   const f = fixture({ _isCol: true, cemeteryMap: 'new', name: 'Fixture occupant', grave_id: 'Section A-new-F2-C3', section: 'Section A', floor: 2, col: 3 });
-  for (const text of ['Malapit ka na sa destination', 'tamang niche', 'Lucena New Public Cemetery', 'Fixture occupant', 'Section A-new-F2-C3', 'Level', 'Column', 'GPS estimate lang']) assert.ok(f.html.includes(text), text);
-  assert.deepEqual(f.calls, []); f.button('Oo, nakita ko na').props.onClick(); assert.deepEqual(f.calls, ['confirm']);
+  for (const text of ['You are near the destination', 'correct niche', 'Lucena New Public Cemetery', 'Fixture occupant', 'Section A-new-F2-C3', 'Level', 'Column', 'GPS provides an estimated location']) assert.ok(f.html.includes(text), text);
+  assert.deepEqual(f.calls, []); f.button('I found it').props.onClick(); assert.deepEqual(f.calls, ['confirm']);
 });
 
 test('Not yet and closing the dialog continue navigation rather than confirming', () => {
   const f = fixture({ id: 'PLOT-FIXTURE', cemeteryMap: 'old', name: 'Fixture occupant' });
-  assert.match(f.html, /tamang plot/); f.button('Hindi pa').props.onClick(); f.modalProps.onClose();
+  assert.match(f.html, /correct plot/); f.button('Not yet').props.onClick(); f.modalProps.onClose();
   assert.deepEqual(f.calls, ['continue', 'continue']);
 });
 
 test('manual confirmation never claims GPS proximity and shows missing identity without inventing a level', () => {
   const f = fixture({ id: 'PLOT-FIXTURE', cemeteryMap: 'old', name: 'Multi-level Plot' }, 'manual');
-  assert.match(f.html, /Kumpirmahin ang destinasyon/); assert.doesNotMatch(f.html, /Malapit ang GPS location/);
+  assert.match(f.html, /Confirm destination/); assert.doesNotMatch(f.html, /Your GPS location/);
   assert.match(f.html, /PLOT-FIXTURE/); assert.doesNotMatch(f.html, /<dt>Level<\/dt>/); assert.doesNotMatch(f.html, /<strong>Multi-level Plot<\/strong>/);
 });

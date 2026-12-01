@@ -68,6 +68,7 @@ def extract_underlying_cause(text):
 
 
 def serialize_cause(document):
+    from api.shared.demo_causes import is_demo_cause
     try:
         review = document.cause_review
     except DeathCertificateReview.DoesNotExist:
@@ -75,13 +76,14 @@ def serialize_cause(document):
     if review is None or review.document_version != document.file_version:
         return {'scan_status': 'not_scanned', 'extracted_cause': '', 'cause_of_death': '',
                 'scan_message': '', 'source': '', 'verified': False, 'verified_by': None,
-                'verified_at': None, 'scanned_at': None}
+                'verified_at': None, 'scanned_at': None, 'is_demo': False}
     return {
         'scan_status': review.scan_status, 'extracted_cause': review.extracted_cause,
         'cause_of_death': review.cause_of_death, 'scan_message': review.scan_message,
         'source': review.source, 'verified': bool(review.verified_at and review.cause_of_death),
         'verified_by': str(review.verified_by) if review.verified_by_id else None,
         'verified_at': review.verified_at, 'scanned_at': review.scanned_at,
+        'is_demo': is_demo_cause(review.scan_message),
     }
 
 
@@ -113,6 +115,9 @@ def update_cause(document_id, payload, user, *, scan=False):
             review.scanned_at = timezone.now()
     else:
         cause = payload['cause_of_death'].strip()
+        from api.shared.demo_causes import is_demo_cause
+        if is_demo_cause(review.scan_message):
+            review.scan_message = ''
         review.cause_of_death = cause
         review.source = ('ocr' if cause == review.extracted_cause else 'manual') if cause else ''
         review.verified_by = user if cause else None

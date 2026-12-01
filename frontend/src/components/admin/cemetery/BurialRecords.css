@@ -12,3 +12,33 @@
 .br-record-details{display:flex;flex-direction:column;gap:16px}.br-record-details h3{font-size:14px;margin:0 0 8px}.br-record-facts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin:0}.br-record-facts dt{font-size:12px;color:var(--text-muted,#64748b)}.br-record-facts dd{margin:5px 0 0;font-size:13px;overflow-wrap:anywhere}.br-record-notes{white-space:pre-wrap;overflow-wrap:anywhere;font-size:13px;line-height:1.6}.br-record-details li{overflow-wrap:anywhere}
 @media(max-width:480px){.br-record-facts{grid-template-columns:1fr}}
 @media(max-width:650px){.br-table-wrap thead{display:none}.br-table-wrap table,.br-table-wrap tbody,.br-table-wrap tr,.br-table-wrap td{display:block}.br-table-wrap tr{padding:12px;border-bottom:1px solid var(--border,#d5dfe5)}.br-table-wrap td{padding:7px 4px;border:0}.br-table-wrap td:nth-child(2)::before{content:'Location';display:block;color:var(--text-muted,#64748b);font-size:11px;margin-bottom:4px}.br-table-wrap td:nth-child(3)::before{content:'Actual burial date';display:block;color:var(--text-muted,#64748b);font-size:11px;margin-bottom:4px}.br-table-wrap td button{width:100%;margin-top:6px}.br-pagination{justify-content:center;gap:10px}.burial-records{padding-bottom:90px}}
+
+/* This panel's legacy surface names must resolve to the shared dark theme. */
+[data-theme="dark"] :is(.burial-records, .br-dialog) {
+  --surface: var(--bg-card);
+  --surface-2: var(--bg-elevated);
+}
+[data-theme="dark"] :is(.burial-records, .br-dialog) :is(input, select, textarea) {
+  background: var(--bg-input);
+  border-color: var(--border);
+  color: var(--text-primary);
+  accent-color: var(--accent);
+}
+[data-theme="dark"] .br-eyebrow { color: var(--text-accent); }
+[data-theme="dark"] .br-tabs button,
+[data-theme="dark"] .br-pagination button { border-color: var(--border); color: var(--text-secondary); }
+[data-theme="dark"] .br-tabs button:not([aria-pressed="true"]):hover,
+[data-theme="dark"] .br-pagination button:not(:disabled):hover { background: var(--bg-card-hover); color: var(--text-primary); }
+[data-theme="dark"] .br-tabs button[aria-pressed="true"] { background: var(--bg-elevated); border-color: var(--accent); color: var(--text-accent); }
+[data-theme="dark"] .br-pagination button:disabled { opacity: .45; cursor: not-allowed; }
+[data-theme="dark"] .br-table-wrap thead { color: var(--text-secondary); }
+[data-theme="dark"] .br-table-wrap tbody tr:hover { background: var(--bg-card-hover); }
+[data-theme="dark"] .br-badge { border: 1px solid transparent; }
+[data-theme="dark"] .br-pending { background: var(--amber-glow); color: var(--amber); border-color: color-mix(in srgb, var(--amber) 28%, transparent); }
+[data-theme="dark"] .br-reserved { background: color-mix(in srgb, var(--cyan) 12%, transparent); color: var(--cyan); border-color: color-mix(in srgb, var(--cyan) 28%, transparent); }
+[data-theme="dark"] .br-confirmed { background: var(--emerald-glow); color: var(--emerald); border-color: color-mix(in srgb, var(--emerald) 28%, transparent); }
+[data-theme="dark"] .br-error { background: var(--red-glow); color: var(--red); }
+[data-theme="dark"] .br-success { background: var(--emerald-glow); color: var(--emerald); }
+[data-theme="dark"] .br-quality { border-color: color-mix(in srgb, var(--amber) 35%, var(--border)); }
+[data-theme="dark"] .br-dialog::backdrop { background: rgba(0, 0, 0, .64); }
+[data-theme="dark"] :is(.burial-records, .br-dialog) :is(input, select, textarea, button):focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }

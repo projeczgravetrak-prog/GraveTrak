@@ -58,6 +58,7 @@ test('mark complete updates progress from saved document data and permits finali
   await f.click('Mark complete');
   assert.deepEqual(f.calls[0], [1, 'complete', '']);
   assert.equal(f.find(node => node.props.role === 'progressbar').props['aria-valuenow'], 6);
+  assert.equal(f.find(node => node.props['data-document-id']).props['data-document-id'], 2);
   assert.equal(f.button('Done — Continue').props.disabled, false);
   await f.click('Done — Continue'); assert.deepEqual(f.calls.at(-1), ['finalize']);
 });

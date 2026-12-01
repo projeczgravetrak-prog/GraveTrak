@@ -147,8 +147,8 @@ const publicMap = guide('Cemetery Map', 'Find a recorded burial and view its loc
   'Search by name, grave ID or section, then select the matching result.',
   'Check the deceased name and location in the details before opening directions.',
   'Allow location access for directions from your current position. Check the route origin and GPS accuracy before following it.',
-  'Near the selected destination, confirm its name, niche or plot ID, and level in the arrival prompt. Choose Hindi pa, ituloy to keep navigating or Oo, nakita ko na — Tapusin to finish.',
-  'If you see the destination before a GPS prompt appears, choose Nakita ko na ang niche / plot to open the confirmation yourself.',
+  'Near the selected destination, confirm its name, niche or plot ID, and level in the arrival prompt. Choose Not yet, continue to keep navigating or I found it — Finish to finish.',
+  'If you see the destination before a GPS prompt appears, choose I found the niche / plot to open the confirmation yourself.',
 ], 'GPS provides an approximate location. Confirm the physical niche or plot and its level before ending navigation.', 'Signed-in citizens can save a loved one and return through My Loved Ones.');
 
 const user = {
@@ -166,7 +166,7 @@ const user = {
   ], 'Submission starts a review; it does not confirm a burial space. If the response times out, check Application Tracking before submitting again.', 'Watch for office instructions and upload corrected documents if requested.'),
   'panel-application-tracking': guide('Application Tracking', 'Follow applications, correction requests and office responses.', [
     'Find the request using its application ID and deceased name; open its details.',
-    'Read the current status and office instructions. If Action Required is shown, select the requested replacement files and Submit Corrected Documents.',
+    'If Action Required is shown, choose Review corrections, select the requested files and choose Submit Corrected Documents.',
     'Use Contact us to ask the office about the request. Read office replies in the page or notifications.',
     'Use Cancel only when it is available and provide a reason. For an eligible assigned application, submit a transfer request explaining the proposed change.',
   ], 'Cancellation is limited once an application has progressed. A transfer request or office reply does not move the burial; the office must process the approved change.', 'Check that your submission is confirmed and follow the next office instruction.'),

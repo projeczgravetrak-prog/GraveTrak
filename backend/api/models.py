@@ -1,4 +1,6 @@
+import secrets
 import uuid
+from datetime import timedelta
 
 from django.conf import settings
 from django.contrib.auth import get_user_model
@@ -95,6 +97,15 @@ class EmailVerification(models.Model):
     delivery_status = models.CharField(max_length=32, blank=True)
 
 
+class PasswordResetChallenge(models.Model):
+    user = models.OneToOneField(User, on_delete=models.CASCADE, related_name='+')
+    code_hash = models.CharField(max_length=64, blank=True)
+    requested_at = models.DateTimeField()
+    window_started_at = models.DateTimeField()
+    send_count = models.PositiveSmallIntegerField(default=0)
+    attempts = models.PositiveSmallIntegerField(default=0)
+
+
 class Grave(models.Model):
     STATUS_CHOICES = [
         ('available', 'Available'),
@@ -153,8 +164,37 @@ class ColumbariumSlot(models.Model):
         unique_together = ('section', 'floor', 'col', 'cemetery_map', 'slot_index')
         ordering = ['section', 'floor', 'col', 'slot_index']
 
+    def save(self, *args, **kwargs):
+        creating = self._state.adding
+        super().save(*args, **kwargs)
+        # Some test/database clocks can resolve both auto timestamps to the
+        # same microsecond.  Keep the optimistic-lock version strictly newer
+        # than creation so a stale write to created_at cannot be accepted.
+        if creating and self.updated_at <= self.created_at:
+            self.updated_at = self.created_at + timedelta(microseconds=1)
+            type(self).objects.filter(pk=self.pk).update(updated_at=self.updated_at)
+
     def __str__(self):
         return self.id
+
+
+class NicheOccupantArchive(models.Model):
+    niche_id = models.CharField(max_length=50)
+    niche_created_at = models.DateTimeField()
+    cemetery_map = models.CharField(max_length=16, choices=ColumbariumSlot.CEMETERY_MAP_CHOICES)
+    section = models.CharField(max_length=50)
+    floor = models.IntegerField()
+    col = models.IntegerField()
+    slot_index = models.PositiveSmallIntegerField()
+    name = models.CharField(max_length=255)
+    reason = models.CharField(max_length=500, blank=True)
+    archived_at = models.DateTimeField(auto_now_add=True)
+    archived_by = models.ForeignKey(User, on_delete=models.SET_NULL, null=True, related_name='+')
+    restored_at = models.DateTimeField(null=True, blank=True)
+    restored_by = models.ForeignKey(User, on_delete=models.SET_NULL, null=True, related_name='+')
+
+    class Meta:
+        ordering = ['-archived_at', '-pk']
 
 
 class NicheLayoutEvent(models.Model):
@@ -453,7 +493,14 @@ class BurialApplication(models.Model):
     def save(self, *args, **kwargs):
         if not self.application_id:
             timestamp = timezone.now()
-            self.application_id = f'BUR-{timestamp.year}-{timestamp.month:02d}-{timestamp.day:02d}-{int(timestamp.timestamp()) % 100000}'
+            # The old seconds-based suffix could collide when two citizens
+            # submitted an application during the same second.  Keep the
+            # readable date prefix, but use a random suffix for a collision-
+            # resistant identifier.
+            self.application_id = (
+                f'BUR-{timestamp.year}-{timestamp.month:02d}-{timestamp.day:02d}-'
+                f'{secrets.token_hex(4).upper()}'
+            )
         super().save(*args, **kwargs)
 
     @property

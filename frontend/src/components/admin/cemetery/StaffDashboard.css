@@ -1,5 +1,8 @@
 ﻿.sd-v2 { color: var(--text-primary); --sd-blue: #1687c9; --sd-green: #159e91; --sd-muted: var(--text-secondary); }
 .sd-v2 * { box-sizing: border-box; }
+[data-theme="dark"] .sd-v2 { --sd-blue: var(--accent); --sd-green: var(--emerald); }
+[data-theme="dark"] .sd-hero { background: var(--bg-card); border-color: var(--border); }
+[data-theme="dark"] .sd-hero > button, [data-theme="dark"] .sd-cemetery button[aria-pressed=true] { background: var(--accent-solid); box-shadow: var(--shadow-sm); }
 .sd-v2 svg { width: 20px; height: 20px; flex: 0 0 20px; }
 .sd-v2 button, .sd-v2 input { font: inherit; }
 .sd-v2 button { cursor: pointer; }

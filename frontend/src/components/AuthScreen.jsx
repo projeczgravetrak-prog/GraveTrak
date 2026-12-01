@@ -1,9 +1,10 @@
 import graveTrakLogo from '../assets/gravetrak-logo.svg';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { login as apiLogin, register as apiRegister } from '../api.js';
 import { toTitleCase, titleCaseOnBlur } from '../utils/shared/titleCase.js';
+import PasswordResetForm from './PasswordResetForm.jsx';
 
-export default function AuthScreen({ active, onBack, onLoginAs, error, theme, onToggleTheme }) {
+export default function AuthScreen({ active, onBack, onAuthenticated, onPasswordReset, theme, onToggleTheme }) {
   const [isRegister, setIsRegister] = useState(false);
   const [email, setEmail] = useState('');
   const [signupEmail, setSignupEmail] = useState('');
@@ -18,18 +19,30 @@ export default function AuthScreen({ active, onBack, onLoginAs, error, theme, on
   const [contactNumber, setContactNumber] = useState('');
   const [localError, setLocalError] = useState('');
   const [isAuthenticating, setIsAuthenticating] = useState(false);
+  const [keepSignedIn, setKeepSignedIn] = useState(false);
+  const [showReset, setShowReset] = useState(false);
+  const [resetFeedback, setResetFeedback] = useState('');
+  const mounted = useRef(false);
+
+  useEffect(() => {
+    mounted.current = true;
+    return () => { mounted.current = false; };
+  }, []);
 
   useEffect(() => {
     const screen = document.getElementById('screen-auth');
     const viewport = window.visualViewport;
     if (!screen || !viewport) return undefined;
+    const scrollFocusedField = () => {
+      const focused = screen.contains(document.activeElement) ? document.activeElement : null;
+      if (!focused || !window.matchMedia('(max-width: 820px)').matches) return;
+      focused.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'smooth' });
+    };
     const syncVisualViewport = () => {
       screen.style.setProperty('--auth-visual-height', `${viewport.height}px`);
       screen.style.setProperty('--auth-visual-top', `${viewport.offsetTop}px`);
-      const focused = screen.contains(document.activeElement) ? document.activeElement : null;
-      if (focused && window.matchMedia('(max-width: 820px)').matches) {
-        window.setTimeout(() => focused.scrollIntoView({ block: 'nearest', behavior: 'smooth' }), 80);
-      }
+      window.setTimeout(scrollFocusedField, 80);
+      window.setTimeout(scrollFocusedField, 320);
     };
     viewport.addEventListener('resize', syncVisualViewport);
     viewport.addEventListener('scroll', syncVisualViewport);
@@ -46,27 +59,27 @@ export default function AuthScreen({ active, onBack, onLoginAs, error, theme, on
     if (!window.matchMedia('(max-width: 820px)').matches) return;
     const field = event.target;
     if (!field.matches('input, button')) return;
-    window.setTimeout(() => field.scrollIntoView({ block: 'nearest', behavior: 'smooth' }), 220);
+    window.setTimeout(() => field.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'smooth' }), 120);
+    window.setTimeout(() => field.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'smooth' }), 420);
   };
 
   const toggleRegister = () => {
     setIsRegister((current) => !current);
     setLocalError('');
+    setResetFeedback('');
   };
 
   const handleSubmit = async (event) => {
     event.preventDefault();
     setLocalError('');
+    setResetFeedback('');
     setIsAuthenticating(true);
     try {
       const data = await apiLogin(email, password);
       if (!data || !data.token) {
         throw new Error('Login failed. Please check your credentials.');
       }
-      localStorage.setItem('token', data.token);
-      localStorage.setItem('user', JSON.stringify(data.user));
-      await new Promise(resolve => setTimeout(resolve, 1200));
-      await onLoginAs(data);
+      if (mounted.current) onAuthenticated(data, keepSignedIn);
     } catch (err) {
       setLocalError(err.message);
     } finally {
@@ -85,10 +98,7 @@ export default function AuthScreen({ active, onBack, onLoginAs, error, theme, on
       if (!data || !data.token) {
         throw new Error('Registration failed. Please check your details.');
       }
-      localStorage.setItem('token', data.token);
-      localStorage.setItem('user', JSON.stringify(data.user));
-      await new Promise(resolve => setTimeout(resolve, 1200));
-      await onLoginAs(data);
+      if (mounted.current) onAuthenticated(data, false);
     } catch (err) {
       setLocalError(err.message);
     } finally {
@@ -96,7 +106,6 @@ export default function AuthScreen({ active, onBack, onLoginAs, error, theme, on
     }
   };
 
-  const displayError = localError || error;
   const passwordChecks = [
     { label: 'At least 8 characters', valid: signupPassword.length >= 8 },
     { label: 'Uppercase and lowercase letters', valid: /[a-z]/.test(signupPassword) && /[A-Z]/.test(signupPassword) },
@@ -159,9 +168,19 @@ export default function AuthScreen({ active, onBack, onLoginAs, error, theme, on
             </button>
           </div>
 
-          {displayError ? <div className="auth-error">{displayError}</div> : null}
+          {localError && <div className="auth-error" role="alert">{localError}</div>}
 
-          {!isRegister ? (
+          {resetFeedback && <p className="auth-feedback" role="status">{resetFeedback}</p>}
+
+          {showReset ? (
+            <PasswordResetForm initialEmail={email} onBack={() => setShowReset(false)}
+              onComplete={(recoveredEmail, message) => {
+                onPasswordReset();
+                setEmail(recoveredEmail);
+                setResetFeedback(message);
+                setShowReset(false);
+              }} />
+          ) : !isRegister ? (
             <form onSubmit={handleSubmit}>
               <button className="btn btn-ghost btn-sm auth-back-btn" onClick={onBack} type="button" aria-label="Back to home">
                 ←
@@ -169,25 +188,30 @@ export default function AuthScreen({ active, onBack, onLoginAs, error, theme, on
               <div className="auth-heading">Sign in to your account</div>
               <div className="auth-sub">Access the cemetery management system</div>
               <div className="field">
-                <label className="field-label">Username / Email</label>
+                <label className="field-label" htmlFor="login-username">Username / Email</label>
                 <input
+                  id="login-username"
                   className="field-input"
                   type="text"
                   value={email}
                   onChange={(event) => setEmail(event.target.value)}
                   placeholder="Enter your username or email"
+                  autoComplete="username"
+                  required
                 />
               </div>
               <div className="field">
-                <label className="field-label">Password</label>
+                <label className="field-label" htmlFor="login-password">Password</label>
                 <div className="auth-password-input-wrap">
                 <input
+                  id="login-password"
                   className="field-input"
                   type={showLoginPassword ? 'text' : 'password'}
                   value={password}
                   onChange={(event) => setPassword(event.target.value)}
                   autoComplete="current-password"
                   placeholder="••••••••"
+                  required
                 />
                 <button className="auth-password-toggle" type="button" onClick={() => setShowLoginPassword(visible => !visible)} aria-label={showLoginPassword ? 'Hide password' : 'Show password'} aria-pressed={showLoginPassword}>
                   {showLoginPassword ? (
@@ -200,13 +224,17 @@ export default function AuthScreen({ active, onBack, onLoginAs, error, theme, on
               </div>
               <div className="field-row">
                 <label className="field-check">
-                  <input type="checkbox" defaultChecked /> Keep me signed in
+                  <input type="checkbox" checked={keepSignedIn} onChange={event => setKeepSignedIn(event.target.checked)} /> Keep me signed in
                 </label>
-                <a href="#" className="link" style={{ fontSize: 13 }}>
-                  Forgot password?
-                </a>
+                <button className="link auth-text-button" type="button" onClick={() => {
+                  setPassword('');
+                  setShowLoginPassword(false);
+                  setLocalError('');
+                  setResetFeedback('');
+                  setShowReset(true);
+                }}>Forgot password?</button>
               </div>
-          <button className="btn-auth" type="submit" disabled={isAuthenticating}>
+              <button className="btn-auth" type="submit" disabled={isAuthenticating}>
                 Sign In
               </button>
               <div className="auth-switch">

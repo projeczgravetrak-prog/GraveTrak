@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { archiveMayorRecords, fetchMayorRecordArchives, restoreMayorRecord } from '../api.js';
+import { getAuthToken } from '../utils/shared/authSession.js';
 
 export default function useMayorRecordArchive(enabled) {
-  const token = enabled ? (localStorage.getItem('authToken') || localStorage.getItem('token')) : null;
+  const token = enabled ? getAuthToken() : null;
   const current = useRef(token), version = useRef(0), lock = useRef(false);
   current.current = token;
   const [state, setState] = useState({ token: null, rows: [], loading: true, error: '' });

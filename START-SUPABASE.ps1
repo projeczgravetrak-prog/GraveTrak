@@ -49,6 +49,7 @@ $processSettings = @{
     SUPABASE_S3_REGION = $storage.region; SUPABASE_S3_BUCKET = $storage.bucket
     SUPABASE_S3_ACCESS_KEY_ID = $storage.access_key_id; SUPABASE_S3_SECRET_ACCESS_KEY = $storage.secret_access_key
     DJANGO_SECRET_KEY = ([IO.File]::ReadAllText($secretFile)).Trim()
+    GRAVETRAK_FORECAST_MODEL = 'ets_aadn'
     DJANGO_DEBUG = '1'; DJANGO_ALLOWED_HOSTS = '127.0.0.1,localhost'
     CORS_ALLOWED_ORIGINS = 'http://127.0.0.1:5173,http://localhost:5173'
     CSRF_TRUSTED_ORIGINS = 'http://127.0.0.1:5173,http://localhost:5173'
@@ -94,6 +95,10 @@ try {
     } elseif (-not $CheckOnly) {
         & $PythonExecutable -B (Join-Path $PSScriptRoot 'backend/manage.py') check
         $resultCode = $LASTEXITCODE
+        if ($resultCode -eq 0) {
+            & $PythonExecutable -B (Join-Path $PSScriptRoot 'backend/manage.py') migrate --noinput
+            $resultCode = $LASTEXITCODE
+        }
         if ($resultCode -eq 0) {
             Write-Host 'Starting GraveTrak with the shared Supabase database and document bucket.'
             & $PythonExecutable -B (Join-Path $PSScriptRoot 'backend/manage.py') runserver 127.0.0.1:8000 --noreload

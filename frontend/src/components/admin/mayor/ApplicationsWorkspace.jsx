@@ -20,7 +20,7 @@ const stages = [
   { key: 'pending', number: '01', icon: 'document', label: 'Pending', caption: 'Document review', title: 'Awaiting review', description: 'Check the uploaded requirements and help applicants move forward.' },
   { key: 'approved', number: '02', icon: 'calendar', label: 'For scheduling', caption: 'Interview appointments', title: 'Ready for scheduling', description: 'Set an interview for applications with complete documents.' },
   { key: 'scheduled', number: '03', icon: 'pin', label: 'Interview / Assignment', caption: 'Interview and resting place', title: 'Interviews & plot assignment', description: 'Manage appointments and assign a resting place in the cemetery.' },
-  { key: 'completed', number: '04', icon: 'check', label: 'Finalized', caption: 'Approval and burial status', title: 'Finalized applications', description: 'Review the approval and burial completion milestones for each application.' },
+  { key: 'completed', number: '04', icon: 'check', label: 'Finalized', caption: 'Approval and burial status', title: 'Finalized applications', description: 'Review approved applications with an assigned space and track burial confirmation.' },
   { key: 'transfer', icon: 'transfer', label: 'Transfer plots', caption: 'Location change requests', title: 'Plot transfer requests', description: 'Review the requested location and reply to the applicant.' },
   { key: 'cancelled', icon: 'closed', label: 'Cancelled / Rejected', caption: 'Closed applications', title: 'Cancelled & rejected', description: 'Review the reason before moving closed records to the archive.' },
 ];
@@ -73,13 +73,31 @@ export function ApplicationCard({ application, stage, selected, onSelect, dateLa
   const initials = name.trim().split(/\s+/).filter(Boolean).slice(0, 2).map(part => part[0]).join('').toUpperCase();
   const gender = ({ M: 'Male', F: 'Female', O: 'Other' })[app.deceased_gender] || '\u2014';
   const age = app.deceased_age === '' ? '\u2014' : app.deceased_age ?? '\u2014';
+  const finalized = stage === 'completed';
+  const buried = app.status === 'completed';
+  const status = finalized
+    ? (buried ? 'Burial confirmed' : 'Approved & assigned')
+    : app.status_display || ({ pending: 'For review', approved: 'Ready for scheduling', scheduled: 'Interview scheduled', cancelled: 'Closed' })[stage];
   return <article className="aw-card" data-selected={Boolean(selected)} data-stage={stage}>
     <header className="aw-card-header">{onSelect && <input type="checkbox" aria-label={`Select application ${app.application_id || app.id}`} checked={Boolean(selected)} onChange={onSelect}/>}
-      <div className="aw-avatar" aria-hidden="true">{initials}</div><div className="aw-identity"><span>{app.application_id || `APPLICATION #${app.id}`}</span><h3>{name}</h3></div><span className="aw-status"><i/>{app.status_display || ({ pending: 'For review', approved: 'Ready for scheduling', scheduled: 'Interview scheduled', completed: 'Finalized', cancelled: 'Closed' })[stage]}</span>
+      <div className="aw-avatar" aria-hidden="true">{initials}</div><div className="aw-identity"><span>{app.application_id || `APPLICATION #${app.id}`}</span><h3>{name}</h3></div><span className="aw-status"><i/>{status}</span>
     </header>
     {app.applicant_address && <p className="aw-address"><ApplicationIcon name="pin"/>{app.applicant_address}</p>}
     <dl className="aw-card-details"><Field label="Deceased">{app.deceased_name || '\u2014'}</Field><Field label="Age / Sex">{age} / {gender}</Field><Field label="Submitted">{dateLabel(app.submitted_at || app.created_at)}</Field></dl>
-    {stage === 'completed' && <dl className="aw-milestones"><Field label="Approved">{app.approved_at ? dateLabel(app.approved_at) : 'Approval time not recorded'}{app.approved_at && <small>After {elapsedLabel(app.submitted_at || app.created_at, app.approved_at)}</small>}</Field><Field label="Burial completed">{app.completed_at ? dateLabel(app.completed_at) : 'Not yet confirmed'}{app.completed_at && <small>After {elapsedLabel(app.submitted_at || app.created_at, app.completed_at)}</small>}</Field></dl>}
+    {finalized && <dl className="aw-milestones">
+      <Field label="Approved">
+        {app.approved_at ? dateLabel(app.approved_at) : 'Approval time not recorded'}
+        {app.approved_at && <small>After {elapsedLabel(app.submitted_at || app.created_at, app.approved_at)}</small>}
+      </Field>
+      {buried ? (
+        <Field label="Burial confirmation recorded">
+          {app.completed_at ? dateLabel(app.completed_at) : 'Recording time unavailable'}
+          {app.completed_at && <small>After {elapsedLabel(app.submitted_at || app.created_at, app.completed_at)}</small>}
+        </Field>
+      ) : (
+        <Field label="Burial status">Awaiting confirmation by Cemetery Staff</Field>
+      )}
+    </dl>}
     {reason && <div className="aw-reason"><strong>Reason for closure</strong><p>{reason}</p></div>}
     {children}
     {(footer || waiting) && <footer className="aw-card-footer">{waiting ? <span className="aw-waiting"><ApplicationIcon name="clock"/>{waiting}</span> : <span className="aw-next-step">{({ approved: 'Next step: interview appointment', completed: 'Keep this record or move it to Archive.' })[stage]}</span>}<div className="aw-card-actions">{footer}</div></footer>}

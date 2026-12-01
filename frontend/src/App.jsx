@@ -1,24 +1,19 @@
-import { Component, Suspense, lazy, useEffect, useState } from 'react';
+import { Component, Suspense, lazy, useEffect, useRef, useState } from 'react';
 import PWAInstallPrompt from './components/shared/PWAInstallPrompt.jsx';
 import OfflineBanner from './components/shared/OfflineBanner.jsx';
 import { normalizeAppRole, roleInfo } from './data/data.js';
-import { getProfile, login as apiLogin, logout as apiLogout, register as apiRegister } from './api.js';
+import { getProfile, logout as apiLogout } from './api.js';
 import useAccountPreferences from './hooks/useAccountPreferences.js';
 import { invalidSession } from './utils/shared/http.js';
+import { clearAuthToken, getAuthToken, isAuthStorageEvent, saveAuthToken } from './utils/shared/authSession.js';
 
 const AuthScreen = lazy(() => import('./components/AuthScreen.jsx'));
 const PublicMapPage = lazy(() => import('./pages/PublicMapPage.jsx'));
 const LandingPage = lazy(() => import('./pages/LandingPage.jsx'));
 const AdminDashboard = lazy(() => import('./components/admin/AdminDashboard.jsx'));
 
-const PRESET_CREDENTIALS = {
-  user: { email: 'user@lgu.gov.ph', password: 'userpass' },
-  admin: { email: 'admin@lgu.gov.ph', password: 'adminpass' },
-  mayor: { email: 'mayor@lgu.gov.ph', password: 'mayorpass' },
-  planning: { email: 'planner@lgu.gov.ph', password: 'planningpass' },
-};
-
 const screenForPath = (path) => ({ '/map': 'public', '/apply': 'public', '/login': 'auth', '/admin': 'app' }[path.split('?')[0]] || 'landing');
+const officeRoles = new Set(['staff', 'planning', 'mayor']);
 
 class PublicMapErrorBoundary extends Component {
   constructor(props) {
@@ -63,13 +58,14 @@ export default function App() {
   const [activeScreen, setActiveScreen] = useState(() => screenForPath(window.location.pathname));
   const [routePath, setRoutePath] = useState(window.location.pathname);
   const [routeSearch, setRouteSearch] = useState(window.location.search);
-  const [role, setRole] = useState('');
   const [selectedGrave, setSelectedGrave] = useState(null);
   const [user, setUser] = useState(null);
-  const [authError, setAuthError] = useState('');
+  const role = user?.role || '';
+  const canOpenOffice = officeRoles.has(role);
   const appearance = useAccountPreferences(user, setUser);
   const { theme, toggleTheme } = appearance;
-  const [isCheckingSession, setIsCheckingSession] = useState(!!(localStorage.getItem('authToken') || localStorage.getItem('token')));
+  const [isCheckingSession, setIsCheckingSession] = useState(() => Boolean(getAuthToken()));
+  const sessionToken = useRef(null);
   const [sessionError, setSessionError] = useState('');
   const [sessionAttempt, setSessionAttempt] = useState(0);
 
@@ -89,22 +85,45 @@ export default function App() {
   }, []);
 
   useEffect(() => {
+    localStorage.removeItem('user');
+    const syncSession = revalidate => {
+      const token = getAuthToken();
+      if (!revalidate && token === sessionToken.current) return;
+      sessionToken.current = token;
+      setUser(null);
+      setSelectedGrave(null);
+      setSessionError('');
+      setIsCheckingSession(Boolean(token));
+      setSessionAttempt(value => value + 1);
+    };
+    const onStorage = event => { if (isAuthStorageEvent(event)) syncSession(false); };
+    const onPageShow = event => { if (event.persisted) syncSession(true); };
+    window.addEventListener('storage', onStorage);
+    window.addEventListener('pageshow', onPageShow);
+    return () => {
+      window.removeEventListener('storage', onStorage);
+      window.removeEventListener('pageshow', onPageShow);
+    };
+  }, []);
+
+  useEffect(() => {
     if (isCheckingSession) return;
     if (routePath === '/apply') {
       if (!user) navigate('/login?next=apply', { replace: true });
-      else if (role !== 'user') navigate('/admin', { replace: true });
+      else if (role !== 'user') navigate(canOpenOffice ? '/admin' : '/map', { replace: true });
       return;
     }
     if (activeScreen !== 'app') return;
     if (!user) {
       navigate('/login', { replace: true });
-    } else if (role === 'user') {
+    } else if (!canOpenOffice) {
       navigate('/map', { replace: true });
     }
-  }, [activeScreen, routePath, isCheckingSession, role, user]);
+  }, [activeScreen, routePath, isCheckingSession, role, user, canOpenOffice]);
 
   useEffect(() => {
-    const token = localStorage.getItem('authToken') || localStorage.getItem('token');
+    const token = getAuthToken();
+    sessionToken.current = token;
     if (!token) {
       setIsCheckingSession(false);
       return;
@@ -113,89 +132,52 @@ export default function App() {
     setSessionError('');
     getProfile({ signal: controller.signal })
       .then((data) => {
-        if (controller.signal.aborted) return;
+        if (controller.signal.aborted || getAuthToken() !== token) return;
         const nextRole = normalizeAppRole(data.role || 'user');
-        setUser(data);
-        setRole(nextRole);
+        setUser({ ...data, role: nextRole });
         setIsCheckingSession(false);
       })
       .catch((error) => {
-        if (controller.signal.aborted) return;
+        if (controller.signal.aborted || getAuthToken() !== token) return;
         if (!invalidSession(error)) {
           setSessionError('We could not reach your account. Your sign-in has been kept. Please retry when the server is available.');
           return;
         }
-        localStorage.removeItem('authToken');
-        localStorage.removeItem('token');
+        clearAuthToken();
+        sessionToken.current = '';
         setUser(null);
-        setRole('');
         setIsCheckingSession(false);
       });
     return () => controller.abort();
   }, [sessionAttempt]);
 
-  const setSession = (session) => {
+  const setSession = (session, remember) => {
     const nextUser = session.user || {};
     const nextRole = normalizeAppRole(nextUser.role || 'user');
-    localStorage.setItem('authToken', session.token);
-    localStorage.setItem('token', session.token);
+    saveAuthToken(session.token, remember);
+    sessionToken.current = session.token;
     setUser({ ...nextUser, role: nextRole });
-    setRole(nextRole);
+    setIsCheckingSession(false);
+    setSessionError('');
     setSelectedGrave(null);
-    navigate(nextRole === 'user' ? (new URLSearchParams(window.location.search).get('next') === 'apply' ? '/apply' : '/map') : '/admin', { replace: true });
-    setAuthError('');
+    const openApplication = nextRole === 'user' && new URLSearchParams(window.location.search).get('next') === 'apply';
+    navigate(officeRoles.has(nextRole) ? '/admin' : (openApplication ? '/apply' : '/map'), { replace: true });
   };
 
-  const loginAs = async (roleOrSession) => {
-    // If the argument is an object with a token, it's a session from a successful manual login.
-    if (typeof roleOrSession === 'object' && roleOrSession !== null && roleOrSession.token) {
-      setSession(roleOrSession);
-      return;
-    }
-
-    // Otherwise, it's a role string from a "Quick Demo" button.
-    const nextRole = roleOrSession;
-    const credentials = PRESET_CREDENTIALS[nextRole];
-    if (!credentials) return;
-    try {
-      const result = await apiLogin(credentials.email, credentials.password);
-      setSession(result);
-    } catch (error) {
-      setAuthError(error.message);
-      navigate('/login');
-    }
-  };
-
-  const handleLogin = async ({ email, password }) => {
-    try {
-      const result = await apiLogin(email, password);
-      setSession(result);
-    } catch (error) {
-      setAuthError(error.message);
-    }
-  };
-
-  const handleRegister = async (payload) => {
-    try {
-      const result = await apiRegister(payload);
-      setSession(result);
-    } catch (error) {
-      setAuthError(error.message);
-    }
-  };
-
-  const logout = async () => {
-    try {
-      await apiLogout();
-    } catch (_) {
-      // ignore logout errors
-    }
-    localStorage.removeItem('authToken');
-      localStorage.removeItem('token');
-    setRole('');
+  const clearSession = () => {
+    clearAuthToken();
+    sessionToken.current = '';
     setUser(null);
     setSelectedGrave(null);
+    setIsCheckingSession(false);
+    setSessionError('');
+  };
+
+  const logout = () => {
+    const token = getAuthToken();
+    clearSession();
     navigate('/login', { replace: true });
+    if (token) void apiLogout(token).catch(() => {});
   };
 
   const showAuth = () => navigate('/login');
@@ -227,7 +209,10 @@ export default function App() {
         <div style={{ width: 50, height: 50, border: '4px solid rgba(25, 135, 101, 0.15)', borderLeftColor: 'var(--accent)', borderRadius: '50%', animation: 'appSpin 1s linear infinite' }}></div>
         <div style={{ marginTop: 24, fontSize: 18, fontWeight: 700, color: 'var(--text-primary)', letterSpacing: '1px' }}>Loading GraveTrak...</div>
         <div style={{ marginTop: 8, fontSize: 13, color: 'var(--text-muted)', maxWidth: 420, padding: 16, textAlign: 'center' }} role="status">{sessionError || 'Verifying your session'}</div>
-        {sessionError && <button className="btn btn-primary" onClick={() => setSessionAttempt(value => value + 1)}>Retry connection</button>}
+        {sessionError && <div style={{ display: 'flex', gap: 8 }}>
+          <button className="btn btn-primary" onClick={() => setSessionAttempt(value => value + 1)}>Retry connection</button>
+          <button className="btn btn-ghost" onClick={logout}>Sign out</button>
+        </div>}
       </div>
     );
   }
@@ -237,15 +222,15 @@ export default function App() {
       <style>{`
         /* Keep native dropdown menus readable and aligned with GraveTrak's palette. */
         [data-theme='dark'] option {
-          background-color: #1A503C !important;
-          color: #E9F4EF !important;
+          background-color: var(--bg-elevated) !important;
+          color: var(--text-primary) !important;
         }
         [data-theme='light'] option {
           background-color: #ffffff !important;
           color: #173F32 !important;
         }
         [data-theme='dark'] .field-input, [data-theme='dark'] .admin-select {
-          color: #E9F4EF !important;
+          color: var(--text-primary) !important;
           color-scheme: dark !important;
         }
         [data-theme='light'] .field-input, [data-theme='light'] .admin-select {
@@ -260,24 +245,23 @@ export default function App() {
           <span>Opening GraveTrak…</span>
         </div>
       )}>
-        {activeScreen === 'landing' && <LandingPage onNavigate={navigate} signedIn={Boolean(user)} role={role} />}
+        {activeScreen === 'landing' && <LandingPage onNavigate={navigate} signedIn={Boolean(user)} role={role} theme={theme} onToggleTheme={toggleTheme} themeBusy={appearance.busy} themeError={appearance.error} />}
 
         {activeScreen === 'auth' && (
           <AuthScreen
             active
             onBack={showLanding}
-            onLogin={handleLogin}
-            onRegister={handleRegister}
-            onLoginAs={loginAs}
-            error={authError}
+            onAuthenticated={setSession}
+            onPasswordReset={clearSession}
             theme={theme}
             onToggleTheme={toggleTheme}
           />
         )}
 
-        {activeScreen === 'public' && (
+        {activeScreen === 'public' && (routePath !== '/apply' || role === 'user') && (
           <PublicMapErrorBoundary resetKey={`${activeScreen}-${role}-${selectedGrave?.id || selectedGrave?.grave_id || ''}`}>
             <PublicMapPage
+              key={user?.id ?? 'guest'}
               active
               openApplication={routePath === '/apply'}
               initialCemetery={new URLSearchParams(routeSearch).get('cemetery') === 'new' ? 'new' : 'old'}
@@ -300,9 +284,11 @@ export default function App() {
           </PublicMapErrorBoundary>
         )}
 
-        {activeScreen === 'app' && user && (
+        {activeScreen === 'app' && user && canOpenOffice && (
           <AdminDashboard
+            key={user.id}
             accountId={user.id}
+            account={user}
             onAccountUpdate={updated => setUser(current => current?.id === updated.id ? { ...current, ...updated } : current)}
             appearance={appearance}
             active

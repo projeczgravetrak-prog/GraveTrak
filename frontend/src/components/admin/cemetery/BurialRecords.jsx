@@ -10,7 +10,8 @@ const dateLabel = value => value ? new Date(value.length === 10 ? `${value}T00:0
 const timestampLabel = value => value ? new Date(value).toLocaleString('en-PH', { timeZone: 'Asia/Manila', year: 'numeric', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) : 'Not yet recorded';
 
 export function BurialRecordAction({ record, readOnly = true, onOpen }) {
-  return <button type="button" className="btn btn-ghost" onClick={() => onOpen(record)}>{readOnly ? 'View details' : record.verification === 'reserved' ? 'Confirm burial' : record.verification === 'pending' ? 'Verify occupancy' : 'Review / correct date'}</button>;
+  const isConfirmBurial = !readOnly && record.verification === 'reserved';
+  return <button type="button" className={`btn ${isConfirmBurial ? 'btn-primary' : 'btn-ghost'}`} onClick={() => onOpen(record)}>{readOnly ? 'View details' : record.verification === 'reserved' ? 'Confirm burial' : record.verification === 'pending' ? 'Verify occupancy' : 'Review / correct date'}</button>;
 }
 
 function VerificationHistory({ history }) {

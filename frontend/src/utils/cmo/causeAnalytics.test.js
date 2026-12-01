@@ -27,6 +27,7 @@ const trends = compile('../../components/admin/mayor/MayorTrends.jsx', {
 });
 const components = compile('../../components/admin/mayor/CauseOfDeathAnalytics.jsx', {
   'api.js': {}, 'causeAnalytics.js': analytics, 'causeAnalyticsUpdates.js': updates, 'MayorTrends.jsx': trends,
+  'CauseOfDeathPredictiveAnalytics.jsx': { default: () => null },
 });
 
 function fixture(total = 4) {

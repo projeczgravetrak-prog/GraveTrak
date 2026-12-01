@@ -11,6 +11,7 @@ from django.utils import timezone
 from rest_framework import serializers
 
 from api.models import BurialApplication
+from api.shared.demo_causes import DEMO_CAUSE_NOTE, is_demo_cause
 
 
 AGE_GROUPS = [(str(age), f'{age}\u2013{age + 9}' if age < 90 else '90+') for age in range(0, 100, 10)]
@@ -20,6 +21,7 @@ MAX_RANGE_YEARS = 10
 
 
 class CauseAnalyticsFilters(serializers.Serializer):
+    period = serializers.ChoiceField(choices=['custom', 'all'], default='custom')
     start_date = serializers.DateField(required=False)
     end_date = serializers.DateField(required=False)
     cause = serializers.CharField(max_length=2000, required=False, allow_blank=True, default='')
@@ -28,6 +30,12 @@ class CauseAnalyticsFilters(serializers.Serializer):
 
     def validate(self, data):
         today = timezone.localdate()
+        if data['period'] == 'all':
+            first_death = eligible_applications(today).order_by('deceased_date_of_death').values_list(
+                'deceased_date_of_death', flat=True).first()
+            data.update(start_date=first_death or date(today.year, 1, 1),
+                        end_date=today, cause=normalize_cause(data['cause']))
+            return data
         start = data.setdefault('start_date', date(today.year, 1, 1))
         end = data.setdefault('end_date', today)
         if start > end:
@@ -73,13 +81,17 @@ def certificate_state(row):
     return 'not_recorded', ''
 
 
+def eligible_applications(today):
+    # Retained historical applications remain useful even when archived. Closed
+    # rejected/cancelled applications and future deaths are not this cohort.
+    return BurialApplication.objects.exclude(status__in=['cancelled', 'rejected']).filter(
+        deceased_date_of_death__lte=today)
+
+
 def cause_of_death_analytics(filters):
     today = timezone.localdate()
     start, end = filters['start_date'], filters['end_date']
-    # Retained historical applications remain useful even when archived. Closed
-    # rejected/cancelled applications and future deaths are not this cohort.
-    base = BurialApplication.objects.exclude(status__in=['cancelled', 'rejected']).filter(
-        deceased_date_of_death__lte=today)
+    base = eligible_applications(today)
     years = list(base.annotate(year=ExtractYear('deceased_date_of_death')).order_by('-year').values_list('year', flat=True).distinct())
     years = sorted(set(years + [today.year]), reverse=True)
     rows = base.filter(deceased_date_of_death__range=(start, end)).annotate(
@@ -89,10 +101,12 @@ def cause_of_death_analytics(filters):
         'certificate__document_file', 'certificate__file_version', 'certificate__cause_review__document_version',
         'certificate__cause_review__verified_at', 'certificate__cause_review__cause_of_death',
         'certificate__cause_review__extracted_cause',
+        'certificate__cause_review__scan_message',
     )
     coverage = Counter()
     causes, ages, sexes, months, by_sex, monthly_totals = Counter(), Counter(), Counter(), Counter(), Counter(), Counter()
     available_causes = Counter()
+    demo_records = 0
     for row in rows.iterator(chunk_size=1000):
         death = row['deceased_date_of_death']
         age = age_group(row['deceased_date_of_birth'], death, row['deceased_age'])
@@ -109,6 +123,8 @@ def cause_of_death_analytics(filters):
         if state != 'confirmed' or (filters['cause'] and filters['cause'] != cause):
             continue
         causes[cause] += 1
+        if is_demo_cause(row['certificate__cause_review__scan_message']):
+            demo_records += 1
         ages[age] += 1
         sexes[sex] += 1
         by_sex[(cause, sex)] += 1
@@ -133,6 +149,7 @@ def cause_of_death_analytics(filters):
         year, month = (year + 1, 1) if month == 12 else (year, month + 1)
 
     return {
+        'provenance': {'synthetic_demo_records': demo_records, 'note': DEMO_CAUSE_NOTE if demo_records else ''},
         'as_of': today.isoformat(), 'available_years': years,
         'filters': {**filters, 'start_date': start.isoformat(), 'end_date': end.isoformat()},
         'options': {

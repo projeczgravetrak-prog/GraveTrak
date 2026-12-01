@@ -1,0 +1,72 @@
+/*
+ * Flat-corner visual direction.
+ * Keep the mobile visitor navigation pill as the one intentional exception.
+ */
+:root {
+  --radius-sm: 5px;
+  --radius: 5px;
+  --radius-lg: 5px;
+  --radius-xl: 5px;
+  --radius-pill: 5px;
+}
+
+#root * {
+  border-radius: 5px !important;
+}
+
+/* Give standard action controls a subtle 5px corner. */
+#root button,
+#root input[type="button"],
+#root input[type="submit"],
+#root input[type="reset"] {
+  border-radius: 5px !important;
+}
+
+/* Sidebars use one clear label per navigation item; captions belong in the page. */
+#root .citizen-nav-description,
+#root .mayor-sidebar-description {
+  display: none !important;
+}
+
+#root .citizen-nav-copy,
+#root .mayor-sidebar-copy {
+  display: block;
+}
+
+/* Preserve the mobile bottom navigation shown in the mobile design. */
+#screen-public .guest-mobile-nav {
+  border-radius: 22px !important;
+}
+
+#screen-public .guest-mobile-nav button {
+  border-radius: 16px !important;
+}
+
+/* Keep true circular indicators and charts circular; these are not card corners. */
+#root [style*="border-radius:50%"],
+#root [style*="border-radius: 50%"],
+#root .document-progress-ring,
+#root .document-progress-center,
+#root .application-step-dot,
+#root .nav-origin-check,
+#root .donut-chart,
+#root .tl-dot,
+#root .avatar,
+#root .role-dot,
+#root .notif-dot,
+#root .settings-info-icon,
+#root .settings-loading-dot,
+#root .settings-summary-status > span,
+#root .loved-ones-spinner,
+#root .burial-application .step-marker,
+#root .burial-application .requirement-number,
+#root .cpdo-donut,
+#root .cpdo-zone-donut,
+#root .cpdo-donut > div,
+#root .cpdo-zone-donut > div,
+#root .sd-donut,
+#root .sa-loading-mark,
+#root .maintenance-notifications-trigger,
+#root .aw-loading > span {
+  border-radius: 50% !important;
+}

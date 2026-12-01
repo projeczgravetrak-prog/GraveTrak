@@ -16,6 +16,5 @@
 .arrival-note { font-size: 11px; }
 .arrival-actions { display: flex; flex-wrap: wrap; gap: 9px; justify-content: flex-end; margin-top: 20px; }
 .navigation-arrival-overlay .arrival-actions .btn { min-height: 42px; font-size: 12px; border-radius: 8px; }
-.arrival-reopen { border-color: #1687c959 !important; color: var(--accent-dark) !important; background: var(--bg-card) !important; }
-[data-theme=dark] .arrival-reopen { color: var(--text-accent) !important; }
+.arrival-reopen { border-color: var(--accent) !important; }
 @media (max-width: 480px) { .navigation-arrival-overlay .modal-header { padding: 17px; } .navigation-arrival-overlay .modal-body { padding: 18px; } .arrival-actions { flex-direction: column-reverse; } .arrival-actions .btn { width: 100%; } }

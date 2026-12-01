@@ -1,0 +1,148 @@
+.citizen-tracking {
+  container-type: inline-size;
+  display: grid;
+  gap: 14px;
+  min-width: 0;
+}
+
+.citizen-tracking-heading {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px 16px;
+}
+
+.citizen-tracking-heading h2,
+.citizen-tracking-identity h3 {
+  margin: 0;
+  color: var(--text-primary);
+  font-weight: 700;
+  line-height: 1.35;
+}
+
+.citizen-tracking-heading h2 { font-size: calc(15px * var(--user-text-scale, 1)); }
+.citizen-tracking-heading > span { color: var(--text-muted); font-size: calc(12px * var(--user-text-scale, 1)); }
+.citizen-tracking-cards { display: grid; gap: 12px; }
+
+.citizen-tracking-card {
+  min-width: 0;
+  padding: 16px 20px;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--bg-card);
+}
+
+.citizen-tracking-card-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px 16px;
+}
+
+.citizen-tracking-identity { min-width: 0; overflow-wrap: anywhere; }
+.citizen-tracking-identity h3 { font-size: calc(17px * var(--user-text-scale, 1)); }
+.citizen-tracking-identity p {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 7px;
+  margin: 4px 0 0;
+  color: var(--text-muted);
+  font-size: calc(12px * var(--user-text-scale, 1));
+  line-height: 1.45;
+}
+.citizen-tracking-identity p > span + span::before { content: '·'; margin-right: 7px; }
+
+.citizen-tracking-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  max-width: 100%;
+  padding: 5px 9px;
+  border: 1px solid color-mix(in srgb, var(--tracking-status) 25%, var(--border));
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--tracking-status) 8%, var(--bg-card));
+  color: var(--text-primary);
+  font-size: calc(11px * var(--user-text-scale, 1));
+  font-weight: 650;
+  line-height: 1.4;
+}
+.citizen-tracking-status::before {
+  content: '';
+  flex: 0 0 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--tracking-status);
+}
+
+.citizen-tracking-bottom {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: end;
+  gap: 12px 20px;
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+}
+
+.citizen-tracking-facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 20px;
+  margin: 0;
+}
+.citizen-tracking-facts > div { min-width: 0; }
+.citizen-tracking-facts > .citizen-tracking-location { flex: 1 1 230px; }
+.citizen-tracking-facts dt { margin-bottom: 3px; color: var(--text-muted); font-size: calc(11px * var(--user-text-scale, 1)); }
+.citizen-tracking-facts dd {
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: calc(13px * var(--user-text-scale, 1));
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+.citizen-tracking-note {
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: calc(13px * var(--user-text-scale, 1));
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+}
+
+.citizen-tracking-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.citizen-tracking-actions .btn { justify-content: center; padding-inline: 10px; white-space: normal; }
+.citizen-tracking-actions .btn-ghost { border-color: transparent; background: transparent; }
+.citizen-tracking-actions .btn-ghost:not(:disabled):hover { border-color: var(--border); background: var(--bg-surface); }
+.citizen-tracking-actions .tracking-cancel { color: var(--red); }
+.citizen-tracking-pagination {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 8px;
+  font-size: calc(12px * var(--user-text-scale, 1));
+  color: var(--text-muted);
+}
+.citizen-tracking-empty {
+  margin: 0;
+  padding: 30px 16px;
+  border: 1px dashed var(--border);
+  border-radius: 14px;
+  color: var(--text-secondary);
+  text-align: center;
+  font-size: calc(13px * var(--user-text-scale, 1));
+  line-height: 1.5;
+}
+
+@container (max-width: 850px) {
+  .citizen-tracking-bottom { grid-template-columns: minmax(0, 1fr); }
+}
+
+@container (max-width: 480px) {
+  .citizen-tracking-card { padding: 14px; }
+  .citizen-tracking-card-header { flex-wrap: wrap; column-gap: 12px; }
+  .citizen-tracking-identity { flex: 1 1 150px; }
+  .citizen-tracking-facts > .citizen-tracking-location { flex-basis: 100%; }
+  .citizen-tracking-pagination { justify-content: center; }
+}

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { confirmEmailVerification, requestEmailVerification } from '../api.js';
 
-export default function EmailVerificationPanel({ profile, onVerified, onStateChange }) {
+export default function EmailVerificationPanel({ profile, onVerified, onStateChange, recoveryOnly = false }) {
   const [state, setState] = useState(profile.email_verification || {});
   const [code, setCode] = useState('');
   const [busy, setBusy] = useState(false);
@@ -59,8 +59,8 @@ export default function EmailVerificationPanel({ profile, onVerified, onStateCha
     <span className={`settings-email-badge${state.verified ? ' is-verified' : ''}`}>
       {state.verified ? '✓ Verified' : 'Not verified'}
     </span>
-    {state.verified ? <p>Your email is verified. Application emails follow your notification preference.</p> : <>
-      <p>Verify this address to receive application emails. Your updates will still appear inside GraveTrak.</p>
+    {state.verified ? <p>You can use this email address to reset your password.</p> : <>
+      <p>{recoveryOnly ? 'Verify this address to enable password recovery.' : 'Verify this address to enable password recovery and application emails.'}</p>
       {pending && <form onSubmit={confirmCode} className="settings-verification-form" noValidate>
         <div className="settings-field">
           <label htmlFor="email-verification-code">Verification code</label>

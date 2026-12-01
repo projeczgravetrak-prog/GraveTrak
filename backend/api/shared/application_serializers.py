@@ -24,6 +24,15 @@ class BurialApplicationListSerializer(serializers.ModelSerializer):
         read_only_fields = fields
 
 
+class BurialApplicationWorkspaceSerializer(BurialApplicationListSerializer):
+    """Queue and dashboard data; document review loads the detail endpoint."""
+
+    class Meta(BurialApplicationListSerializer.Meta):
+        fields = [field for field in BurialApplicationListSerializer.Meta.fields
+                  if field not in {'documents', 'document_completeness'}]
+        read_only_fields = fields
+
+
 class BurialApplicationDetailSerializer(serializers.ModelSerializer):
     status_display = serializers.CharField(source='get_status_display', read_only=True)
     assigned_plot_info = BurialPlotSerializer(source='assigned_plot', read_only=True)

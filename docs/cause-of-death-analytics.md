@@ -101,3 +101,65 @@ explicit.
 
 Build/restart the backend and frontend normally for other environments. These
 local changes do not deploy to hosted services.
+
+## Predictive forecasting
+
+The Mayor dashboard's predictive panel estimates monthly or annual counts of
+eligible burial-assistance application records grouped by the deceased's
+`deceased_date_of_death`. A cause-specific forecast uses only a non-placeholder,
+staff-confirmed cause tied to the current uploaded death-certificate version.
+The total series also includes eligible records whose cause is unknown or
+unconfirmed. This is not a forecast of every Lucena death, an official mortality
+rate, an individual's outcome or a future medical cause.
+
+### Production forecast and ETS comparison
+
+The production default is one ETS(A,Ad,N) model for all causes and forecast
+horizons. ETS(A,Ad,N) fits an additive damped trend without seasonality; the
+trend effect fades farther across the forecast horizon. The fixed
+configuration is controlled by `GRAVETRAK_FORECAST_MODEL`, which defaults to
+`ets_aadn`.
+
+The API evaluates the configured model at three chronological origins. A
+separate middle period calibrates its estimated 80% and 95% intervals. The
+latest period reports historical MAE, RMSE, WAPE, MASE, bias and interval
+coverage where defined. The 29 November 2026 read-only ETS comparison found
+that ETS(A,Ad,N) had selection MASE 0.746, but its later final-test MASE was
+about 13.6% worse than its paired Moving Average baseline. No ETS configuration
+met the pre-set 5% improvement rule. ETS(A,Ad,N) is nevertheless the configured
+production model because it was the requested configuration; this choice does
+not imply that it outperformed Moving Average.
+Detailed results are in [`ETS_FORECASTING_DOCUMENTATION.md`](../ETS_FORECASTING_DOCUMENTATION.md)
+and [`docs/ets_forecast_comparison.json`](ets_forecast_comparison.json).
+
+Forecast lower bounds are clipped at zero. ETS(A,Ad,N) can miss recurring
+seasonal patterns and sudden changes. ETS fit failures return an unavailable
+status instead of silently substituting another model.
+The minimum history and record-activity checks continue to apply.
+
+### Database forecasts and internal test fixture
+
+The dashboard always uses database records and counts saved, randomly assigned
+cause labels when they meet the same analytics criteria. It identifies their
+origin alongside the charts. For internal testing, an explicit
+`cause-of-death-forecast/?demo=true` API request generates a separate in-memory
+history and returns `provenance.is_synthetic`. The management command
+`python backend/manage.py generate_forecast_demo` writes a marked JSON fixture
+under `.tmp/` and never seeds PostgreSQL. Synthetic outputs demonstrate software
+behavior only and must not be presented as real cemetery data.
+
+The forecasting dependencies include NumPy, SciPy and statsmodels. No forecast
+table or persisted fitted model was added. The existing five-minute aggregate
+cache remains in use.
+
+At the earlier shared demo database snapshot (22 November 2026), there
+were 42 application records, 41 synthetic cause labels and 35 records after
+forecast quality exclusions. That historic snapshot did not have enough history
+for the then-current model requirements; this document does not claim it reflects
+the live database today. Forecast availability depends on the current complete
+monthly or annual history and consistent review coverage.
+
+A read-only comparison on 29 November 2026 found 1,984 source rows, 1,957
+eligible applications and 141 complete months (February 2015 through October
+2026). Of the eligible applications, 1,922 carried a saved, randomly assigned
+cause label. Those labels limit the interpretation of category-level results.

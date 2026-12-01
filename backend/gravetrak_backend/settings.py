@@ -25,6 +25,9 @@ PHILSMS_SENDER_ID = sms_config.get('PHILSMS_SENDER_ID', '')
 PHILSMS_BASE_URL = sms_config.get('PHILSMS_BASE_URL', 'https://dashboard.philsms.com/api/v3').rstrip('/')
 SECRET_KEY = os.environ.get('DJANGO_SECRET_KEY', 'change-me-to-a-secure-key')
 DEBUG = os.environ.get('DJANGO_DEBUG', '0') == '1'
+GRAVETRAK_FORECAST_MODEL = os.environ.get('GRAVETRAK_FORECAST_MODEL', 'ets_aadn').strip()
+if GRAVETRAK_FORECAST_MODEL not in {'moving_average', 'ets_ann', 'ets_aan', 'ets_aadn', 'ets_aada'}:
+    raise ImproperlyConfigured('GRAVETRAK_FORECAST_MODEL must be moving_average or a supported ETS configuration.')
 ON_RENDER = os.environ.get('RENDER', '').lower() == 'true'
 if ON_RENDER and (SECRET_KEY == 'change-me-to-a-secure-key' or len(SECRET_KEY) < 50):
     raise ImproperlyConfigured('Set a random DJANGO_SECRET_KEY of at least 50 characters on Render.')

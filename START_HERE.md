@@ -49,6 +49,28 @@ The selected PostgreSQL user needs permission to create a database. Use a differ
 new name starting with `gravetrak_groupmates` via `-DatabaseName` if the default name
 already exists. For normal use after a successful setup, use the start scripts below.
 
+## Use the shared team database
+
+The shared GraveTrak Supabase project now contains the merged records and documents.
+Each team member must configure their own computer to use that same project; an old
+local PostgreSQL copy does not synchronize by itself. From the project folder, run
+these once on each computer:
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\configure-supabase-demo.ps1
+powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\configure-supabase-storage.ps1
+```
+
+Use the existing project's Connect > Session pooler database settings and its
+Storage > S3 endpoint, region, and private-bucket access key. Ask the project owner
+for the database password and an individually issued S3 key pair through a private
+channel. Enter secrets only in the local prompts. The settings are saved under
+`.tmp/supabase-demo`; do not send that folder or add it to a source ZIP.
+
+After both settings are saved, `START-BACKEND.ps1` uses shared Supabase by default.
+To deliberately work with an independent offline database, run
+`START-BACKEND.ps1 -LocalDatabase`; those local changes will not sync to the team.
+
 ## Start the system (two PowerShell windows)
 
 Window 1, from this folder:

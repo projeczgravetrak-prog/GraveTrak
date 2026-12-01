@@ -1,4 +1,4 @@
-#panel-approvals .applications-content { padding: clamp(16px, 2.2vw, 30px); background: var(--bg-base); container-type: inline-size; min-height: 0; overscroll-behavior-y: contain; scrollbar-gutter: stable; scroll-padding-block: 112px 20px; }
+#panel-approvals .applications-content { padding: clamp(16px, 2.2vw, 30px); background: var(--bg-base); container-type: inline-size; min-height: 0; overscroll-behavior-y: contain; scrollbar-gutter: stable; scroll-padding-block: 20px; }
 .aw-workspace { --aw-blue: #1687c9; --aw-ink: var(--text-primary); --aw-line: var(--border-subtle, #dce6ed); --aw-muted: var(--text-secondary); width: 100%; max-width: 1600px; margin: 0 auto; color: var(--aw-ink); }
 .aw-workspace, .aw-workspace *, .aw-workspace *::before, .aw-workspace *::after { box-sizing: border-box; }
 .aw-workspace svg { width: 19px; height: 19px; flex-shrink: 0; }
@@ -63,7 +63,7 @@
 .aw-filter-summary { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px; padding: 11px 13px; border-radius: 7px; background: #1687c908; color: var(--aw-muted); font-size: 11px; margin-top: 13px; }
 .aw-filter-summary > span { overflow-wrap: anywhere; min-width: 0; }
 .aw-filter-summary button { border: 0; padding: 0; background: transparent; color: var(--accent-dark); font-size: 11px; text-decoration: underline; text-underline-offset: 3px; }
-.aw-list-heading { position: sticky; top: 0; z-index: 3; display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 16px 0 15px; margin-bottom: 15px; border-bottom: 1px solid var(--aw-line); background: var(--bg-base); box-shadow: 0 7px 10px -10px #163b5366; }
+.aw-list-heading { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 16px 0 15px; margin-bottom: 15px; border-bottom: 1px solid var(--aw-line); background: var(--bg-base); }
 .aw-list-heading > div:first-child { min-width: 0; }
 .aw-list-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 10px; flex-shrink: 0; }
 .aw-return-filters { display: inline-flex; justify-content: center; align-items: center; gap: 6px; min-height: 35px; padding: 8px 10px; border: 1px solid var(--aw-line); border-radius: 8px; color: var(--aw-muted); background: var(--bg-card); font-size: 11px !important; }

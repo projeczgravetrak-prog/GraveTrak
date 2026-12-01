@@ -95,6 +95,7 @@ export default function BurialApplicationForm({ active, userInfo, onSuccess }) {
   const [success, setSuccess] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [showConfirmModal, setShowConfirmModal] = useState(false);
+  const needsBarangays = step > 0 && barangays.length === 0;
 
   const missingDocuments = useMemo(
     () => REQUIRED_DOCUMENTS.filter((doc) => !files[doc.key]),
@@ -124,12 +125,19 @@ export default function BurialApplicationForm({ active, userInfo, onSuccess }) {
   }, [deceasedDateOfBirth, deceasedDateOfDeath]);
 
   useEffect(() => {
+    if (!needsBarangays) return;
+    const controller = new AbortController();
     // Fetch Barangays of Lucena City directly (City Code: 045624000)
-    fetch('https://psgc.gitlab.io/api/cities-municipalities/045624000/barangays/')
+    fetch('https://psgc.gitlab.io/api/cities-municipalities/045624000/barangays/', { signal: controller.signal })
       .then(res => res.json())
-      .then(data => setBarangays(data.sort((a, b) => a.name.localeCompare(b.name))))
-      .catch(err => console.error('Failed to fetch barangays:', err));
-  }, []);
+      .then(data => {
+        if (!controller.signal.aborted) setBarangays(data.sort((a, b) => a.name.localeCompare(b.name)));
+      })
+      .catch(err => {
+        if (!controller.signal.aborted) console.error('Failed to fetch barangays:', err);
+      });
+    return () => controller.abort();
+  }, [needsBarangays]);
 
   const stepOneValid =
     (clientName || '').trim().length > 0 &&
@@ -372,6 +380,9 @@ export default function BurialApplicationForm({ active, userInfo, onSuccess }) {
             ))}
           </ol>
 
+        {step > 0 && (
+          <p className="application-draft-note">Your draft stays here while you use the map or switch pages in the portal.</p>
+        )}
         {success ? (
           <div className="application-success" role="status">{success}</div>
         ) : null}
@@ -407,7 +418,7 @@ export default function BurialApplicationForm({ active, userInfo, onSuccess }) {
             </div>
           </div>
         ) : step === 1 ? (
-          <div className="application-step application-details-step">
+          active && <div className="application-step application-details-step">
             <h2 className="application-details-heading">Client / Applicant Information</h2>
             <div className="application-field-grid">
               <div className="field"><label className="field-label" htmlFor="application-clientName">Name of Client</label><input id="application-clientName" aria-invalid={invalidField === 'clientName'} className="field-input" value={clientName} autoCapitalize="words" onBlur={titleCaseOnBlur(setClientName)} onChange={e => setClientName(e.target.value)} placeholder="Enter complete name" /></div>

@@ -5,6 +5,7 @@ from django.db.models import Q
 from rest_framework import serializers
 from api.shared.title_case_serializers import TitleCaseInputMixin, TitleCaseModelSerializer
 from api.shared.title_case import MODEL_TITLE_CASE_FIELDS
+from api.shared.permissions import get_role
 from api.models import UserProfile, Application, FamilyCompositionMember, StatusAuditLog, Notification, SystemSettings
 
 User = get_user_model()
@@ -45,16 +46,7 @@ class UserSerializer(serializers.ModelSerializer):
                 'sms_destination': local[:4] + '*****' + local[-2:] if local else ''}
 
     def get_role(self, obj):
-        try:
-            if hasattr(obj, 'profile') and obj.profile:
-                return obj.profile.role
-        except Exception:
-            pass
-        if obj.is_superuser:
-            return 'admin'
-        if obj.is_staff:
-            return 'planning'
-        return 'user'
+        return get_role(obj)
         
     def get_contact_number(self, obj):
         try:

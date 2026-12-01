@@ -4,6 +4,7 @@ import ReactDOM from 'react-dom/client';
 import App from './App.jsx';
 import 'leaflet/dist/leaflet.css';
 import '../styles.css';
+import './flat-corners.css';
 
 // Retire the obsolete, unbounded inventory snapshot before preference writes.
 retireNicheInventoryCache();

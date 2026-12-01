@@ -14,8 +14,92 @@
 .admin-app-pagination .btn { min-width: 84px; }
 .admin-app-pagination .btn:disabled { cursor: not-allowed; opacity: .5; }
 
+.assignment-target-card {
+  position: relative;
+  margin: 4px 0 14px;
+  padding: 18px 18px 16px;
+  overflow: hidden;
+  border: 2px solid var(--accent-light, #8bc9b0);
+  border-radius: 10px;
+  background: linear-gradient(135deg, rgba(139, 201, 176, .18), rgba(25, 135, 101, .06));
+  box-shadow: 0 0 0 4px rgba(139, 201, 176, .08), 0 12px 28px rgba(0, 0, 0, .16);
+}
+
+.assignment-target-card::before {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 5px;
+  background: var(--accent-light, #8bc9b0);
+  content: '';
+}
+
+.assignment-target-kicker {
+  margin-bottom: 5px;
+  color: var(--accent-light, #8bc9b0);
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: .1em;
+  text-transform: uppercase;
+}
+
+.assignment-target-title {
+  margin-bottom: 15px;
+  color: var(--text-primary);
+  font-size: 22px;
+  font-weight: 800;
+  line-height: 1.2;
+}
+
+.assignment-target-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.assignment-target-grid > div {
+  min-width: 0;
+  padding: 9px 10px;
+  border: 1px solid rgba(139, 201, 176, .3);
+  border-radius: 5px;
+  background: rgba(0, 0, 0, .16);
+}
+
+.assignment-target-grid span {
+  display: block;
+  margin-bottom: 3px;
+  color: var(--text-secondary);
+  font-size: 11px;
+}
+
+.assignment-target-grid strong {
+  display: block;
+  overflow: hidden;
+  color: var(--text-primary);
+  font-size: 15px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.assignment-target-occupant {
+  margin-top: 14px;
+  color: var(--text-secondary);
+  font-size: 13px;
+}
+
+.assignment-target-occupant strong { color: var(--text-primary); }
+
+.assignment-target-note {
+  margin-bottom: 16px;
+  color: var(--text-secondary);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
 @media (max-width: 620px) {
   .admin-app-pagination { align-items: stretch; flex-direction: column; }
   .admin-app-pagination > div { justify-content: space-between; }
   .admin-app-pagination .btn { flex: 1; }
+  .assignment-target-card { padding: 16px 14px 14px; }
+  .assignment-target-title { font-size: 19px; }
+  .assignment-target-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }

@@ -20,12 +20,14 @@ def render_email(*, title, message, kind='', reference='', name='', code=''):
     # Everything passed to the template is plain text; Django escapes it.
     # The verification code is intentionally excluded from the inbox preheader.
     verification = kind == 'verification'
+    password_reset = kind == 'password_reset'
     return render_to_string('api/emails/transactional.html', {
         'title': title, 'name': name,
         'paragraphs': [part.strip() for part in message.split('\n\n') if part.strip()],
-        'label': 'EMAIL VERIFICATION' if verification else EVENT_LABELS.get(kind, 'ACCOUNT UPDATE'),
-        'reference': reference, 'code': code if verification else '',
-        'verification': verification,
+        'label': ('EMAIL VERIFICATION' if verification else 'PASSWORD RESET' if password_reset
+                  else EVENT_LABELS.get(kind, 'ACCOUNT UPDATE')),
+        'reference': reference, 'code': code if verification or password_reset else '',
+        'verification': verification, 'password_reset': password_reset,
         'preheader': 'Confirm your email address to receive GraveTrak updates.' if verification else f'{title}. View the details in your GraveTrak account.',
     })
 

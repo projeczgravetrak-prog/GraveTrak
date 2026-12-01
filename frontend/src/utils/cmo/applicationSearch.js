@@ -1,4 +1,7 @@
 const normalize = value => String(value ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
+const submittedDayFormat = new Intl.DateTimeFormat('en-US', {
+  timeZone: 'Asia/Manila', year: 'numeric', month: '2-digit', day: '2-digit',
+});
 
 export function filterApplications(applications, query) {
   const terms = normalize(query).split(/\s+/).filter(Boolean);
@@ -22,7 +25,7 @@ export function selectApplicationList(applications, query, { from = '', to = '',
     if (!from && !to) return true;
     const time = applicationSubmittedTime(app);
     if (time === null) return false;
-    const parts = new Intl.DateTimeFormat('en-US', { timeZone: 'Asia/Manila', year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(time);
+    const parts = submittedDayFormat.formatToParts(time);
     const part = type => parts.find(item => item.type === type).value;
     const day = `${part('year')}-${part('month')}-${part('day')}`;
     return (!from || day >= from) && (!to || day <= to);

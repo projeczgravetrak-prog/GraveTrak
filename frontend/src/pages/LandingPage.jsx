@@ -67,7 +67,7 @@ const CONTACT_INFO = [
   { icon: 'email', label: 'Email', value: 'cemetery@lucenacity.gov.ph' },
 ];
 
-export default function LandingPage({ onNavigate, signedIn = false, role }) {
+export default function LandingPage({ onNavigate, signedIn = false, role, theme = 'light', onToggleTheme, themeBusy = false, themeError = '' }) {
   const [previewCemetery, setPreviewCemetery] = useState('old');
   const [showAnnouncement, setShowAnnouncement] = useState(true);
   const [showBackToTop, setShowBackToTop] = useState(false);
@@ -130,10 +130,19 @@ export default function LandingPage({ onNavigate, signedIn = false, role }) {
       <nav className="landing-nav" aria-label="Primary navigation">
         <button className="landing-brand" onClick={() => goTo('#home')} aria-label="GraveTrak home"><img className="brand-mark" src={graveTrakLogo} width="40" height="40" alt="" /><span>Grave<span>Trak</span></span></button>
         <div className="landing-nav-links">{SECTION_LINKS.map(([label, target]) => <button key={target} onClick={() => goTo(target)}>{label}</button>)}</div>
-        <div className="landing-nav-actions"><button className="landing-login" onClick={() => goTo(signedIn ? workspacePath : '/login')}>{signedIn ? 'My workspace' : 'Sign in'}</button><button className="landing-map-button" onClick={() => goTo('/map')}>Open Map <span aria-hidden="true">&rarr;</span></button></div>
+        <div className="landing-nav-actions">
+          <button className="landing-login" onClick={() => goTo(signedIn ? workspacePath : '/login')}>{signedIn ? 'My workspace' : 'Sign in'}</button>
+          <button className="landing-map-button" onClick={() => goTo('/map')}>Open Map <span aria-hidden="true">&rarr;</span></button>
+          <button type="button" className="landing-theme-toggle" onClick={onToggleTheme} disabled={themeBusy} aria-busy={themeBusy} aria-pressed={theme === 'dark'} aria-label={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'} title={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}>
+            <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              {theme === 'dark' ? <><circle cx="12" cy="12" r="4" /><path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" /></> : <path d="M20.5 13.3A8.5 8.5 0 0 1 10.7 3.5a8.5 8.5 0 1 0 9.8 9.8Z" />}
+            </svg>
+          </button>
+        </div>
       </nav>
     </div>
     <nav className="landing-mobile-links" aria-label="Page sections">{SECTION_LINKS.map(([label, target]) => <button key={target} onClick={() => goTo(target)}>{label}</button>)}</nav>
+    {themeError && <p className="landing-theme-error" role="alert">{themeError}</p>}
 
     {/* ── Hero ── */}
     <section className="hero-section" id="home">
