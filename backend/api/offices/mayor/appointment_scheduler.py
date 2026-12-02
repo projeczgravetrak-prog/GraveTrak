@@ -1,3 +1,4 @@
+from collections import defaultdict
 from datetime import datetime, timedelta, time
 
 from django.db import transaction
@@ -22,10 +23,6 @@ class AppointmentScheduler:
     SLOT_INTERVAL_MINUTES = 5
 
     @staticmethod
-    def _setting(key, default=None):
-        return SystemSettings.get_setting(f'appointment_{key}', default)
-
-    @staticmethod
     def _lock_capacity_setting():
         SystemSettings.objects.get_or_create(
             setting_key='appointment_maximum_simultaneous',
@@ -38,8 +35,11 @@ class AppointmentScheduler:
 
     @classmethod
     def configuration(cls):
-        capacity = cls._setting('maximum_simultaneous', '1')
-        working_days = cls._setting('working_days', '0,1,2,3,4,5')
+        settings = dict(SystemSettings.objects.filter(
+            setting_key__in=('appointment_maximum_simultaneous', 'appointment_working_days'),
+        ).values_list('setting_key', 'setting_value'))
+        capacity = settings.get('appointment_maximum_simultaneous', '1')
+        working_days = settings.get('appointment_working_days', '0,1,2,3,4,5')
         return {
             'opening_time': cls.OPENING_TIME,
             'closing_time': cls.CLOSING_TIME,
@@ -58,15 +58,30 @@ class AppointmentScheduler:
         return start, start + timedelta(minutes=duration_minutes)
 
     @classmethod
-    def validate_interval(cls, scheduled_date, scheduled_time, duration_minutes, exclude_id=None):
-        config = cls.configuration()
+    def occupied_intervals(cls, start_date, end_date, config, exclude_id=None):
+        schedules = InterviewSchedule.objects.filter(
+            status__in=cls.ACTIVE_STATUSES, scheduled_date__range=(start_date, end_date),
+        )
+        if exclude_id:
+            schedules = schedules.exclude(pk=exclude_id)
+        by_date = defaultdict(list)
+        for day, scheduled_time, duration in schedules.order_by().values_list(
+            'scheduled_date', 'scheduled_time', 'duration_minutes',
+        ):
+            by_date[day].append(cls.interval(day, scheduled_time, duration or config['duration_minutes']))
+        return by_date
+
+    @classmethod
+    def validate_interval(cls, scheduled_date, scheduled_time, duration_minutes, exclude_id=None,
+                          *, config=None, occupied=None, now=None):
+        config = cls.configuration() if config is None else config
         if not duration_minutes or duration_minutes <= 0:
             raise SchedulingError('Appointment duration must be configured or provided.')
         if scheduled_date.weekday() == 6 or scheduled_date.weekday() not in config['working_days']:
             raise SchedulingError('Appointments are not available on Sunday or another configured closed day.')
 
         start, end = cls.interval(scheduled_date, scheduled_time, duration_minutes)
-        if start <= timezone.now():
+        if start <= (timezone.now() if now is None else now):
             raise SchedulingError('Appointments cannot be scheduled in the past.')
         lunch_start, lunch_end = cls.interval(scheduled_date, cls.LUNCH_START, 60)
         if start < lunch_end and end > lunch_start:
@@ -80,18 +95,10 @@ class AppointmentScheduler:
             if end > closing:
                 raise SchedulingError('Appointment ends after the configured closing time.')
 
-        overlapping = []
-        queryset = InterviewSchedule.objects.filter(status__in=cls.ACTIVE_STATUSES)
-        if exclude_id:
-            queryset = queryset.exclude(pk=exclude_id)
-        for existing in queryset.filter(scheduled_date=scheduled_date):
-            existing_duration = existing.duration_minutes or config['duration_minutes']
-            if not existing_duration:
-                continue
-            existing_start, existing_end = cls.interval(existing.scheduled_date, existing.scheduled_time, existing_duration)
-            if start < existing_end and end > existing_start:
-                overlapping.append(existing)
-        if len(overlapping) >= config['maximum_simultaneous']:
+        if occupied is None:
+            occupied = cls.occupied_intervals(scheduled_date, scheduled_date, config, exclude_id).get(scheduled_date, ())
+        overlapping = sum(start < existing_end and end > existing_start for existing_start, existing_end in occupied)
+        if overlapping >= config['maximum_simultaneous']:
             raise SchedulingError('This appointment slot is no longer available. Please select another time.')
         return start, end
 
@@ -172,22 +179,31 @@ class AppointmentScheduler:
             return locked
 
     @classmethod
-    def available_slots(cls, start_date, days=14):
-        config = cls.configuration()
+    def available_slots(cls, start_date, days=14, *, first_day_only=False, config=None):
+        config = cls.configuration() if config is None else config
         if not all((config['opening_time'], config['closing_time'], config['duration_minutes'], config['slot_interval_minutes'])):
             raise SchedulingError('Opening time, closing time, appointment duration, and slot interval must be configured before generating slots.')
         slots = []
+        duration = config['duration_minutes']
+        if days <= 0:
+            return slots
+        occupied = cls.occupied_intervals(start_date, start_date + timedelta(days=days - 1), config)
+        now = timezone.now()
         for offset in range(days):
             day = start_date + timedelta(days=offset)
             if day.weekday() == 6 or day.weekday() not in config['working_days']:
                 continue
-            cursor, closing = cls.interval(day, config['opening_time'], config['duration_minutes'])
+            cursor, _ = cls.interval(day, config['opening_time'], duration)
             closing_at, _ = cls.interval(day, config['closing_time'], 1)
-            while cursor + timedelta(minutes=config['duration_minutes']) <= closing_at:
+            while cursor + timedelta(minutes=duration) <= closing_at:
                 try:
-                    cls.validate_interval(day, cursor.time(), config['duration_minutes'])
-                    slots.append({'date': day.isoformat(), 'time': cursor.time().strftime('%H:%M'), 'duration_minutes': config['duration_minutes']})
+                    cls.validate_interval(day, cursor.time(), duration, config=config,
+                                          occupied=occupied.get(day, ()), now=now)
+                    slots.append({'date': day.isoformat(), 'time': cursor.time().strftime('%H:%M'),
+                                  'duration_minutes': duration})
                 except SchedulingError:
                     pass
                 cursor += timedelta(minutes=config['slot_interval_minutes'])
+            if first_day_only and slots:
+                break
         return slots

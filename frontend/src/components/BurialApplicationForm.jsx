@@ -1,5 +1,5 @@
 import { REQUIRED_DOCUMENTS, DOCUMENT_ACCEPT, MAX_DOCUMENT_SIZE_MB } from '../data/burialRequirements.js';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { submitBurialApplication } from '../api.js';
 import CustomDatePicker from './CustomDatePicker.jsx';
 import './BurialApplicationForm.css';
@@ -94,6 +94,7 @@ export default function BurialApplicationForm({ active, userInfo, onSuccess }) {
   const [invalidField, setInvalidField] = useState('');
   const [success, setSuccess] = useState('');
   const [submitting, setSubmitting] = useState(false);
+  const submissionInFlight = useRef(false);
   const [showConfirmModal, setShowConfirmModal] = useState(false);
   const needsBarangays = step > 0 && barangays.length === 0;
 
@@ -264,6 +265,8 @@ export default function BurialApplicationForm({ active, userInfo, onSuccess }) {
   const removeFamilyMember = index => setFamilyMembers(current => current.filter((_, memberIndex) => memberIndex !== index));
 
   const handleSubmit = async () => {
+    if (submissionInFlight.current) return;
+    submissionInFlight.current = true;
     setSubmitting(true);
     setError('');
 
@@ -364,6 +367,7 @@ export default function BurialApplicationForm({ active, userInfo, onSuccess }) {
       setShowConfirmModal(false);
       setError(err.message || 'Unable to submit the application at this time.');
     } finally {
+      submissionInFlight.current = false;
       setSubmitting(false);
     }
   };

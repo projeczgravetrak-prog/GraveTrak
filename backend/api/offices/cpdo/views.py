@@ -59,7 +59,14 @@ class ColumbariumViewSet(NicheLayoutMixin, NicheOccupantArchiveMixin, ProtectBur
             'burial_record__verification',
         )
         queryset = self.filter_queryset(self.get_queryset())
-        if request.query_params.get('view') == 'workspace':
+        view = request.query_params.get('view')
+        if view == 'capacity':
+            capacity = queryset.order_by().values('cemetery_map', 'status', 'burial_record__verification').annotate(count=Count('pk'))
+            return Response({'capacity': [{
+                'cemetery_map': row['cemetery_map'], 'status': row['status'],
+                'burial_verification': row['burial_record__verification'], 'count': row['count'],
+            } for row in capacity]})
+        if view == 'workspace':
             return Response({
                 'fields': [*fields[:-1], 'burial_verification'],
                 'rows': list(queryset.values_list(*fields)),

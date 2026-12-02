@@ -1,5 +1,4 @@
 """citizen / views implementation."""
-import logging
 from django.db import transaction
 from django.db.models import Q
 from django.utils import timezone
@@ -11,24 +10,7 @@ from api.offices.mayor.serializers import BurialDocumentUploadSerializer
 from api.shared.workflow import ApplicationWorkflowEngine, NotificationEngine
 from api.shared.roles import is_mayor
 
-logger = logging.getLogger(__name__)
-
-
 class CitizenApplicationActions:
-    @transaction.atomic
-    def perform_create(self, serializer):
-        application = serializer.save()
-        NotificationEngine.send_status_notification(application, application.status)
-
-    def create(self, request, *args, **kwargs):
-        logger.info('BurialApplication create called: user=%s, data_keys=%s, files=%s',
-                    request.user if request.user.is_authenticated else 'anonymous',
-                    list(request.data.keys()),
-                    list(request.FILES.keys()))
-        response = super().create(request, *args, **kwargs)
-        logger.info('BurialApplication created response status=%s, response_data=%s', response.status_code, response.data)
-        return response
-
     @action(detail=True, methods=['post'], url_path='upload-documents')
     @transaction.atomic
     def upload_documents(self, request, pk=None):

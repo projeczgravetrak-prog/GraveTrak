@@ -18,6 +18,17 @@ class InventoryVisibilityTests(APITestCase):
     def niche_ids(self):
         return {row['id'] for row in self.client.get('/api/columbariums/', {'scope': 'active'}).data}
 
+    def test_capacity_counts_match_the_active_inventory(self):
+        url = '/api/columbariums/'
+        full = self.client.get(url, {'scope': 'active'}).json()
+        groups = self.client.get(url, {'scope': 'active', 'view': 'capacity'}).json()['capacity']
+        group_key = lambda row: (row['cemetery_map'], row['status'], row['burial_verification'])
+        expected = {}
+        for row in full:
+            key = group_key(row)
+            expected[key] = expected.get(key, 0) + 1
+        self.assertEqual({group_key(row): row['count'] for row in groups}, expected)
+
     def test_office_inventory_preserves_active_niche_response_fields(self):
         url = '/api/columbariums/'
         full = self.client.get(url, {'scope': 'active'}).json()

@@ -1,5 +1,6 @@
 import importlib.util
 import json
+from unittest.mock import patch
 from pathlib import Path
 
 from django.contrib.auth import get_user_model
@@ -82,8 +83,7 @@ class TitleCaseAPITests(APITestCase):
         self.assertEqual(user.username, 'case-staff@example.test')
         self.assertTrue(user.check_password('Secure-Mixed-Pass!38'))
 
-    def test_real_multipart_application_formats_nested_family_and_keeps_enum_values(self):
-        self.client.force_authenticate(self.citizen)
+    def application_payload(self):
         data = dict(deceased_name="JUAN O'NEILL III", deceased_date_of_birth='1970-01-01',
                     place_of_birth='lucena city, quezon', deceased_date_of_death='2020-01-01',
                     deceased_gender='M', applicant_name='maria santos', applicant_relationship='child',
@@ -96,7 +96,11 @@ class TitleCaseAPITests(APITestCase):
                                                 'civil_status': 'single', 'relationship': 'daughter'}]))
         for key in ('funeral_contract', 'death_certificate', 'deceased_valid_id', 'valid_id', 'indigency', 'list_permit'):
             data[key] = SimpleUploadedFile(key + '.pdf', b'%PDF test', content_type='application/pdf')
-        response = self.client.post('/api/burial-applications/', data, format='multipart')
+        return data
+
+    def test_real_multipart_application_formats_nested_family_and_keeps_enum_values(self):
+        self.client.force_authenticate(self.citizen)
+        response = self.client.post('/api/burial-applications/', self.application_payload(), format='multipart')
         self.assertEqual(response.status_code, 201, response.data)
         app = BurialApplication.objects.get(submitted_by=self.citizen)
         self.assertEqual(app.deceased_name, "Juan O'Neill III")
@@ -108,6 +112,29 @@ class TitleCaseAPITests(APITestCase):
         self.assertEqual(app.client_income, 'Prefer not to disclose')
         self.assertEqual((app.family_members.get().name, app.family_members.get().relationship), ('Anne-Marie Santos', 'Daughter'))
         self.assertEqual(app.documents.count(), 6)
+        for document in app.documents.all():
+            self.assertEqual(document.file_name, document.document_type + '.pdf')
+            self.assertEqual(document.mime_type, 'application/pdf')
+            self.assertEqual(document.file_size, len(b'%PDF test'))
+            with document.document_file.open('rb') as stored:
+                self.assertEqual(stored.read(), b'%PDF test')
+
+    def test_application_rolls_back_and_removes_staged_files_when_save_fails(self):
+        from api.models import BurialDocument
+
+        storage = BurialDocument._meta.get_field('document_file').storage
+        self.client.force_authenticate(self.citizen)
+        with (
+            patch.object(storage, 'delete', wraps=storage.delete) as deleted,
+            patch('api.shared.workflow.NotificationEngine.send_status_notification',
+                  side_effect=RuntimeError('Fixture notification failure')),
+            self.assertRaisesRegex(RuntimeError, 'Fixture notification failure'),
+        ):
+            self.client.post('/api/burial-applications/', self.application_payload(), format='multipart')
+
+        self.assertFalse(BurialApplication.objects.filter(submitted_by=self.citizen).exists())
+        self.assertEqual(deleted.call_count, 6)
+        self.assertTrue(all(not storage.exists(call.args[0]) for call in deleted.call_args_list))
 
     def test_legacy_and_occupant_serializers_keep_codes_notes_dates_and_guards(self):
         serializer = GraveSerializer(data={'grave_id': 'old-A_01', 'name': 'juan santos',

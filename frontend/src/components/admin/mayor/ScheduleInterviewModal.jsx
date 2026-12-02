@@ -39,7 +39,7 @@ export default function ScheduleInterviewModal({ application, onClose, onSave })
     const version = ++request.current;
     setLoading(next ? 'next' : 'slots'); setError(''); setMessage('');
     try {
-      const result = await fetchAvailableAppointmentSlots(application.id, next ? today : draft.date, next ? 8 : 1);
+      const result = await fetchAvailableAppointmentSlots(application.id, next ? today : draft.date, next ? 8 : 1, { firstDayOnly: next });
       if (version !== request.current) return;
       if (!Array.isArray(result.slots)) throw new Error('Available times could not be loaded. Please try again.');
       const slots = result.slots.filter(slot => slot.date >= today && slot.date <= maximum);

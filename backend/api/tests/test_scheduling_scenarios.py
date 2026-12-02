@@ -150,6 +150,20 @@ class SchedulingScenarioTests(APITestCase):
         self.assertEqual(InterviewSchedule.objects.count(), 1)
         self.assert_no_schedule_changes()
 
+    def test_next_available_uses_one_calendar_read_for_the_entire_window(self):
+        other = self.make_application('FIRST-SLOT-BOOKED')
+        InterviewSchedule.objects.create(
+            application=other, scheduled_date=self.day, scheduled_time=time(8),
+            duration_minutes=5, location='Demo CMO Office',
+        )
+        with self.assertNumQueries(2):
+            first_day = AppointmentScheduler.available_slots(self.day, 8, first_day_only=True)
+        with self.assertNumQueries(2):
+            full_window = AppointmentScheduler.available_slots(self.day, 8)
+        self.assertEqual(first_day, [slot for slot in full_window if slot['date'] == self.day.isoformat()])
+        self.assertEqual(first_day[0]['time'], '08:05')
+        self.assertEqual(len(first_day), 95)
+
     def test_available_slots_skip_sunday(self):
         sunday = self.day + timedelta(days=6)
         response = self.client.get(self.base + 'available-appointment-slots/',

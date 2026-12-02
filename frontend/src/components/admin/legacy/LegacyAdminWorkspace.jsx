@@ -34,7 +34,7 @@ import MapLoadingOverlay from '../cemetery/MapLoadingOverlay.jsx';
 import { isReportReady } from '../../../utils/shared/reports/reportReadiness.js';
 import { fetchNotificationRecipient } from '../../../api.js';
 import { downloadReportWorkbook } from '../../../utils/shared/reports/reportWorkbook.js';
-import { burialCapacity } from '../../../utils/shared/inventory/burialCapacity.js';
+import { burialCapacity, occupancyBucket } from '../../../utils/shared/inventory/burialCapacity.js';
 import StaffDashboard from '../cemetery/StaffDashboard.jsx';
 import CPDOAnalytics from '../cpdo/CPDOAnalytics.jsx';
 import '../mayor/MayorDashboard.css';
@@ -63,7 +63,7 @@ import { buildUserPatch } from '../../../utils/shared/userManagement.js';
 import './AdminSettings.css';
 import './AdminApplications.css';
 import './PlanningMap.css';
-import { lazy, Suspense, useCallback, useDeferredValue, useEffect, useRef, useState, useMemo } from 'react';
+import { lazy, startTransition, Suspense, useCallback, useDeferredValue, useEffect, useRef, useState, useMemo } from 'react';
 import L from 'leaflet';
 import 'leaflet-draw'; // Import Leaflet.draw JS
 import 'leaflet-draw/dist/leaflet.draw.css'; // Import Leaflet.draw CSS
@@ -92,7 +92,8 @@ import {
   createUser,
   getProfile,
   updateUser,
-  fetchOfficeColumbariums,
+  fetchCompactColumbariums,
+  fetchNicheCapacity,
   saveNicheOccupants,
   archiveNicheOccupants,
   restoreNicheOccupants,
@@ -519,7 +520,37 @@ export function LegacyAdminWorkspace({ active, role, roleInfo: currentRoleInfo, 
   const [allBurialApplications, setAllBurialApplications] = useState([]);
   const assignedApps = useMemo(() => allBurialApplications.filter(app => isAssignedStatus(app.status)), [allBurialApplications]);
   const [mayorApplicationsLoading, setMayorApplicationsLoading] = useState(true);
-  const waitingForMayorApplications = isMayorRole && mayorApplicationsLoading;
+  const mayorAppPollSnapshot = useRef(null);
+  const causeAnalyticsContainer = useRef(null);
+  const [causeAnalyticsVisible, setCauseAnalyticsVisible] = useState(false);
+  useEffect(() => {
+    if (!active || !isMayorRole || selectedPanel !== 'panel-mayor-dash' || causeAnalyticsVisible) return;
+    const container = causeAnalyticsContainer.current;
+    if (!container) return;
+    if (!window.IntersectionObserver) { setCauseAnalyticsVisible(true); return; }
+    const observer = new IntersectionObserver(entries => {
+      if (entries.some(entry => entry.isIntersecting)) setCauseAnalyticsVisible(true);
+    }, { rootMargin: '200px' });
+    observer.observe(container);
+    return () => observer.disconnect();
+  }, [active, isMayorRole, selectedPanel, causeAnalyticsVisible]);
+  const [mayorNicheCapacity, setMayorNicheCapacity] = useState(null);
+  const [mayorNicheCapacityError, setMayorNicheCapacityError] = useState('');
+  useEffect(() => {
+    if (!active || !isMayorRole || selectedPanel !== 'panel-mayor-dash') return;
+    const controller = new AbortController();
+    fetchNicheCapacity(controller.signal).then(result => {
+      const rows = Array.isArray(result) ? result : result.capacity;
+      if (!Array.isArray(rows)) throw new Error('Niche capacity could not be loaded.');
+      if (!controller.signal.aborted) {
+        setMayorNicheCapacity(rows);
+        setMayorNicheCapacityError('');
+      }
+    }).catch(error => {
+      if (!controller.signal.aborted) setMayorNicheCapacityError(error.message);
+    });
+    return () => controller.abort();
+  }, [active, isMayorRole, selectedPanel]);
   const [mayorApplicationsError, setMayorApplicationsError] = useState('');
   const [mayorGravesReady, setMayorGravesReady] = useState(false);
   const [mayorGravesError, setMayorGravesError] = useState('');
@@ -529,7 +560,6 @@ export function LegacyAdminWorkspace({ active, role, roleInfo: currentRoleInfo, 
   const [burialAnalyticsReloadToken, setBurialAnalyticsReloadToken] = useState(0);
   useEffect(() => {
     if (!active || !(isMayorRole && selectedPanel === 'panel-mayor-dash' || isStaffRole && selectedPanel === 'panel-admin-dash')) return;
-    if (waitingForMayorApplications) return;
     const controller = new AbortController();
     let timer;
     let pending = false;
@@ -558,7 +588,7 @@ export function LegacyAdminWorkspace({ active, role, roleInfo: currentRoleInfo, 
       controller.abort(); clearTimeout(timer);
       document.removeEventListener('visibilitychange', refresh);
     };
-  }, [active, isMayorRole, isStaffRole, selectedPanel, burialAnalyticsReloadToken, waitingForMayorApplications]);
+  }, [active, isMayorRole, isStaffRole, selectedPanel, burialAnalyticsReloadToken]);
   const [archivedCancelledApps, setArchivedCancelledApps] = useState(() => JSON.parse(localStorage.getItem('gravetrak_archived_cancelled_apps') || '[]'));
   const [selectedCancelledApps, setSelectedCancelledApps] = useState([]);
   const [selectedPendingApps, setSelectedPendingApps] = useState([]);
@@ -1514,12 +1544,17 @@ const paginatedUsers = filteredUsers.slice((userPage - 1) * USER_PAGE_SIZE, user
     setConfirmDialog({ isOpen: true, title, message, isDestructive, onConfirm });
   }, []);
 
-  const loadApps = useCallback((signal) => {
+  const loadApps = useCallback((signal, { background = false } = {}) => {
     return fetchBurialApplications({ signal, view: 'workspace' })
       .then((data) => {
         if (signal?.aborted) return;
         if (!Array.isArray(data)) throw new Error('Unexpected application records response.');
         setMayorApplicationsError('');
+        if (isMayorRole) {
+          const snapshot = JSON.stringify(data);
+          if (background && snapshot === mayorAppPollSnapshot.current) return;
+          mayorAppPollSnapshot.current = snapshot;
+        }
         if (Array.isArray(data)) {
 
 
@@ -1564,24 +1599,32 @@ const paginatedUsers = filteredUsers.slice((userPage - 1) * USER_PAGE_SIZE, user
           
           mergedData.sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
 
-          setAllBurialApplications(mergedData);
           const pending = mergedData.filter(app => ['pending_review', 'action_required', 'pending', 'review'].includes((app.status || 'pending').toLowerCase()));
           const approved = mergedData.filter(app => ['approved', 'documents_complete'].includes((app.status || 'pending').toLowerCase()));
           const scheduled = mergedData.filter(app => ['scheduled', 'for_interview'].includes((app.status || 'pending').toLowerCase()));
           const archivedIds = isMayorRole ? [] : JSON.parse(localStorage.getItem('gravetrak_archived_cancelled_apps') || '[]').map(a => String(a.id));
           const cancelled = mergedData.filter(app => ['cancelled', 'rejected'].includes((app.status || 'pending').toLowerCase()) && !archivedIds.includes(String(app.id)));
-          setPendingApps(pending);
-          setApprovedApps(approved);
-          setScheduledApps(scheduled);
-          setCancelledApps(cancelled);
-          setCancelledNotifs(mergedData.filter(app => app.status === 'cancelled').map(app => ({
-            id: app.id, appId: app.application_id, name: app.deceased_name, reason: app.cancellation_reason, date: app.cancelled_at,
-          })));
+          startTransition(() => {
+            setMayorApplicationsLoading(false);
+            setAllBurialApplications(mergedData);
+            setPendingApps(pending);
+            setApprovedApps(approved);
+            setScheduledApps(scheduled);
+            setCancelledApps(cancelled);
+            setCancelledNotifs(mergedData.filter(app => app.status === 'cancelled').map(app => ({
+              id: app.id, appId: app.application_id, name: app.deceased_name, reason: app.cancellation_reason, date: app.cancelled_at,
+            })));
+          });
           return [...pending, ...approved, ...scheduled, ...mergedData.filter(app => isAssignedStatus(app.status)), ...cancelled];
         }
       })
-      .catch(err => { if (!signal?.aborted) { console.error(err); setMayorApplicationsError('Application records could not be loaded. Refresh to retry.'); } })
-      .finally(() => { if (!signal?.aborted) setMayorApplicationsLoading(false); });
+      .catch(err => {
+        if (!signal?.aborted) {
+          console.error(err);
+          setMayorApplicationsError('Application records could not be loaded. Refresh to retry.');
+          setMayorApplicationsLoading(false);
+        }
+      });
   }, [isMayorRole]);
 
   useEffect(() => {
@@ -1589,7 +1632,7 @@ const paginatedUsers = filteredUsers.slice((userPage - 1) * USER_PAGE_SIZE, user
     const controller = new AbortController();
     let timer;
     const refresh = async () => {
-      if (!document.hidden) await loadApps(controller.signal);
+      if (!document.hidden) await loadApps(controller.signal, { background: true });
       if (!controller.signal.aborted) timer = setTimeout(refresh, 15000);
     };
     refresh();
@@ -1921,7 +1964,7 @@ const paginatedUsers = filteredUsers.slice((userPage - 1) * USER_PAGE_SIZE, user
 
 
         if (isNicheInventoryChange(e)) {
-          fetchOfficeColumbariums().then(rows => {
+          fetchCompactColumbariums().then(rows => {
             if (Array.isArray(rows)) setColumbariumSlots(processSlots(rows));
           }).catch(error => console.warn('Niche inventory refresh failed:', error.message));
 
@@ -2035,14 +2078,14 @@ const paginatedUsers = filteredUsers.slice((userPage - 1) * USER_PAGE_SIZE, user
     return () => clearTimeout(timeout);
   }, [active, isPlanningRole, isStaffRole]);
 
-  const mayorInventoryRequested = useRef(false);
-  const mayorNeedsInventory = isMayorRole && (selectedPanel === 'panel-mayor-dash' ? !waitingForMayorApplications
-    : ['panel-columbarium', 'panel-columbarium-records', 'panel-reports'].includes(selectedPanel));
+  const mayorPlotsRequested = useRef(false);
+  const mayorNichesRequested = useRef(false);
+  const mayorNeedsNicheRecords = isMayorRole && ['panel-columbarium', 'panel-columbarium-records', 'panel-reports'].includes(selectedPanel);
+  const mayorNeedsPlots = isMayorRole && (selectedPanel === 'panel-mayor-dash' || mayorNeedsNicheRecords);
   useEffect(() => {
-    if (!active || (isMayorRole && (!mayorNeedsInventory || mayorInventoryRequested.current))) return;
-    if (isMayorRole) mayorInventoryRequested.current = true;
-    setInventoryLoadReady({ plots: false, niches: false });
-    setNicheRecordsError('');
+    if (!active || (isMayorRole && (!mayorNeedsPlots || mayorPlotsRequested.current))) return;
+    if (isMayorRole) mayorPlotsRequested.current = true;
+    setInventoryLoadReady(current => ({ ...current, plots: false }));
 
     if (isPlanningRole || isMayorRole) {
       Promise.all([fetchCemeteries(), coalesceOfficeRead('plots', fetchBurialPlots), fetchBurialPlotSummary()])
@@ -2059,8 +2102,15 @@ const paginatedUsers = filteredUsers.slice((userPage - 1) * USER_PAGE_SIZE, user
           setGroundPlots([]);
         });
     }
+  }, [active, isPlanningRole, isMayorRole, mayorNeedsPlots]);
 
-    fetchOfficeColumbariums()
+  useEffect(() => {
+    if (!active || (isMayorRole && (!mayorNeedsNicheRecords || mayorNichesRequested.current))) return;
+    if (isMayorRole) mayorNichesRequested.current = true;
+    setInventoryLoadReady(current => ({ ...current, niches: false }));
+    setNicheRecordsError('');
+
+    fetchCompactColumbariums()
       .then(data => {
         // A successful API response, including an empty array, is authoritative.
         // Falling back to a browser cache here made deleted CPDO trial sections
@@ -2083,7 +2133,7 @@ const paginatedUsers = filteredUsers.slice((userPage - 1) * USER_PAGE_SIZE, user
         setNicheRecordsError('Active niche records could not be loaded. Retry loading records.');
       });
 
-  }, [active, isPlanningRole, isMayorRole, mayorNeedsInventory]);
+  }, [active, isMayorRole, mayorNeedsNicheRecords]);
 
   useEffect(() => {
     if (!active || !isStaffRole) return undefined;
@@ -3828,7 +3878,7 @@ const paginatedUsers = filteredUsers.slice((userPage - 1) * USER_PAGE_SIZE, user
         fetchCemeterySections(),
         fetchBurialPlots(),
         fetchBurialPlotSummary(),
-        fetchOfficeColumbariums(),
+        fetchCompactColumbariums(),
       ]);
       // Commit the mutually dependent section geometry/orientation and plot
       // coordinates together, preventing an intermediate invalid map frame.
@@ -3982,7 +4032,7 @@ const paginatedUsers = filteredUsers.slice((userPage - 1) * USER_PAGE_SIZE, user
 
   const refreshNicheRecords = async () => {
     try {
-      const rows = await fetchOfficeColumbariums();
+      const rows = await fetchCompactColumbariums();
       if (!Array.isArray(rows)) throw new Error('Unexpected niche inventory response.');
       setColumbariumSlots(processSlots(rows));
       setInventoryLoadReady(current => ({ ...current, niches: true }));
@@ -3996,7 +4046,7 @@ const paginatedUsers = filteredUsers.slice((userPage - 1) * USER_PAGE_SIZE, user
 
   const refreshActiveInventory = async () => {
     const [sections, plots, niches, summary] = await Promise.all([
-      fetchCemeterySections(), fetchBurialPlots(), fetchOfficeColumbariums(), fetchBurialPlotSummary(),
+      fetchCemeterySections(), fetchBurialPlots(), fetchCompactColumbariums(), fetchBurialPlotSummary(),
     ]);
     setCemeterySections(sections.features || []);
     setGroundPlots(plots);
@@ -4413,7 +4463,7 @@ const paginatedUsers = filteredUsers.slice((userPage - 1) * USER_PAGE_SIZE, user
     const availablePlots = graveData.filter(g => g.status === 'available' && (g.cemeteryMap === cemeteryMap || (cemeteryMap === 'old' && !g.cemeteryMap)));
     let freshSlots;
     try {
-      freshSlots = processSlots(await fetchOfficeColumbariums());
+      freshSlots = processSlots(await fetchCompactColumbariums());
       setColumbariumSlots(freshSlots);
     } catch (error) {
       showToast(`Unable to check current slot availability: ${error.message}`, 'error');
@@ -4444,7 +4494,7 @@ const paginatedUsers = filteredUsers.slice((userPage - 1) * USER_PAGE_SIZE, user
     const token = getAuthToken();
     try {
       if (type === 'columbarium') {
-        const freshSlots = processSlots(await fetchOfficeColumbariums());
+        const freshSlots = processSlots(await fetchCompactColumbariums());
         setColumbariumSlots(freshSlots);
         const next = availableNichesInAssignmentOrder(freshSlots, assignConfirmData.cemeteryMap)[0];
         if (!next || String(next.id) !== String(slotToAssign.id)) {
@@ -4767,16 +4817,27 @@ const paginatedUsers = filteredUsers.slice((userPage - 1) * USER_PAGE_SIZE, user
     const counts = {};
     for (const cemetery of ['old', 'new']) {
       const local = item => getRecordCemetery(item) === cemetery;
-      const inventory = burialCapacity([...graveData, ...groundPlots, ...columbariumSlots].filter(local));
-      const niches = burialCapacity(columbariumSlots.filter(local));
+      const inventory = burialCapacity([...graveData, ...groundPlots].filter(local));
+      const rows = selectedPanel === 'panel-mayor-dash' && mayorNicheCapacity !== null
+        ? mayorNicheCapacity : columbariumSlots;
+      const niches = burialCapacity([]);
+      for (const row of rows) {
+        if (!local(row)) continue;
+        const count = row.count ?? 1;
+        niches.total += count;
+        niches[occupancyBucket(row)] += count;
+      }
+      for (const key of Object.keys(inventory)) inventory[key] += niches[key];
       counts[cemetery] = { ...inventory, occupied: inventory.confirmed,
         nicheTotal: niches.total, nicheOccupied: niches.confirmed, nicheAvailable: niches.available,
         nicheReserved: niches.reserved, nicheUnverified: niches.unverified, nicheMaintenance: niches.maintenance };
     }
     return { counts, capacity: ['old', 'new'].map(cemetery => ({ cemetery, ...counts[cemetery],
       rate: counts[cemetery].total ? Math.round((counts[cemetery].total - counts[cemetery].available) / counts[cemetery].total * 100) : 0 })) };
-  }, [graveData, groundPlots, columbariumSlots]);
+  }, [graveData, groundPlots, columbariumSlots, mayorNicheCapacity, selectedPanel]);
   const cemeteryCapacity = mayorInventoryAnalytics.capacity;
+  const mayorNichesReady = inventoryLoadReady.niches ||
+    (selectedPanel === 'panel-mayor-dash' && mayorNicheCapacity !== null);
   const overallCapacity = cemeteryCapacity.find(row => row.cemetery === activeMayorCemetery)
     || { total: 0, occupied: 0, available: 0, rate: 0 };
   const overallOccupancyRate = overallCapacity.total > 0 ? Math.round((overallCapacity.occupied / overallCapacity.total) * 100) : 0;
@@ -4909,7 +4970,7 @@ const paginatedUsers = filteredUsers.slice((userPage - 1) * USER_PAGE_SIZE, user
     // Refreshing a trend report must retain its scope even after the office
     // has visited the separate reporting page and loaded its period metrics.
     if (newReport.analyticsScope) {
-      if (mayorApplicationsError || burialRecordsError || plotDataError || mayorGravesError || mayorApplicationsLoading || burialRecordsLoading || !inventoryLoadReady.plots || !inventoryLoadReady.niches || !mayorGravesReady) {
+      if (mayorApplicationsError || burialRecordsError || plotDataError || mayorGravesError || mayorApplicationsLoading || burialRecordsLoading || !inventoryLoadReady.plots || !mayorNichesReady || !mayorGravesReady) {
         showToast('Wait for application, burial and inventory records to load successfully before preparing a report.', 'error');
         return;
       }
@@ -4944,7 +5005,7 @@ Date: ${new Date().toLocaleString()}`;
       setNewReport({ title: `Operations Report - ${activeReportPeriodLabel}`, content });
       return;
     }
-    if (mayorApplicationsError || burialRecordsError || plotDataError || mayorGravesError || mayorApplicationsLoading || burialRecordsLoading || !inventoryLoadReady.plots || !inventoryLoadReady.niches || !mayorGravesReady) {
+    if (mayorApplicationsError || burialRecordsError || plotDataError || mayorGravesError || mayorApplicationsLoading || burialRecordsLoading || !inventoryLoadReady.plots || !mayorNichesReady || !mayorGravesReady) {
       showToast('Wait for application, burial and inventory records to load successfully before preparing a report.', 'error');
       return;
     }
@@ -6232,7 +6293,7 @@ Date: ${new Date().toLocaleString()}`;
         <div className="main" id="main-panels">
           {(isStaffRole || isMayorRole) && selectedPanel === 'panel-burial-records' && <div className="panel active"><div className="scroll-panel"><BurialRecords readOnly={!isStaffRole} onChanged={() => {
             if (isMayorRole) loadApps();
-            fetchOfficeColumbariums().then(rows => setColumbariumSlots(processSlots(rows))).catch(error => showToast(error.message, 'error'));
+            fetchCompactColumbariums().then(rows => setColumbariumSlots(processSlots(rows))).catch(error => showToast(error.message, 'error'));
             fetchBurialPlots().then(setGroundPlots).catch(error => showToast(error.message, 'error'));
             fetchGraves().then(setGraveData).catch(error => showToast(error.message, 'error'));
           }} /></div></div>}
@@ -6631,11 +6692,13 @@ Date: ${new Date().toLocaleString()}`;
                 cemetery={activeMayorCemetery} applications={allBurialApplications} burials={confirmedBurialRecords} capacity={cemeteryCapacity}
                 applicationLoading={mayorApplicationsLoading} applicationError={mayorApplicationsError}
                 burialLoading={burialRecordsLoading} burialError={burialRecordsError}
-                inventoryLoading={!inventoryLoadReady.plots || !inventoryLoadReady.niches || !mayorGravesReady}
-                inventoryError={plotDataError || mayorGravesError}
+                inventoryLoading={!inventoryLoadReady.plots || !mayorNichesReady || !mayorGravesReady}
+                inventoryError={plotDataError || mayorGravesError || mayorNicheCapacityError}
                 onPrepareReport={report => { setNewReport(report); setIsReportModalOpen(true); }}
               /></DeferredPanelContent>}
-              {isMayorRole && <CauseOfDeathAnalytics active={active && selectedPanel === 'panel-mayor-dash' && !mayorApplicationsLoading} />}
+              {isMayorRole && <div ref={causeAnalyticsContainer}>
+                <CauseOfDeathAnalytics active={active && selectedPanel === 'panel-mayor-dash' && causeAnalyticsVisible && !mayorApplicationsLoading} />
+              </div>}
               <div key={activeMayorCemetery} className="mayor-analytics-grid">
                 <div className="mayor-stat-card mayor-analytics-card">
                   <div className="mayor-analytics-header">
@@ -6898,7 +6961,7 @@ Date: ${new Date().toLocaleString()}`;
           {maintenanceTarget && <MaintenanceForm target={maintenanceTarget} onClose={() => setMaintenanceTarget(null)} onSaved={async report => { setMaintenanceTarget(null); await maintenance.refresh(); setMaintenanceDetailId(report.id); }} />}
           {maintenanceDetail && <MaintenanceDetail key={maintenanceDetail.id} report={maintenanceDetail} role={appRole} onClose={() => setMaintenanceDetailId(null)} onChanged={async () => {
             await maintenance.refresh();
-            try { setColumbariumSlots(processSlots(await fetchOfficeColumbariums())); } catch (error) { showToast(error.message, 'error'); }
+            try { setColumbariumSlots(processSlots(await fetchCompactColumbariums())); } catch (error) { showToast(error.message, 'error'); }
             setPlanningReloadToken(value => value + 1);
           }} />}
           {isMayorRole && selectedPanel === 'panel-notification-logs' && <div className="panel active" id="panel-notification-logs"><div className="scroll-panel"><NotificationLogs /></div></div>}

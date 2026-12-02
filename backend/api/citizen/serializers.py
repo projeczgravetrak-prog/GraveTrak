@@ -1,10 +1,52 @@
 """citizen / serializers implementation."""
 import json
+import logging
+from concurrent.futures import ThreadPoolExecutor, wait
+from pathlib import PurePath
+from threading import local
+
+from django.conf import settings
+from django.core.files.storage import storages
+from django.db import transaction
 from django.utils import timezone
 from rest_framework import serializers
 from api.shared.title_case_serializers import TitleCaseModelSerializer
 from api.models import BurialApplication, FamilyCompositionMember, BurialDocument
 from api.shared.serializers import FamilyCompositionMemberSerializer
+
+
+logger = logging.getLogger(__name__)
+cloud_uploads = ThreadPoolExecutor(max_workers=3, thread_name_prefix='burial-document')
+cloud_storage = local()
+
+APPLICATION_DOCUMENT_TYPES = {
+    'funeral_contract': BurialDocument.DocumentType.FUNERAL_CONTRACT,
+    'death_certificate': BurialDocument.DocumentType.DEATH_CERTIFICATE,
+    'deceased_valid_id': BurialDocument.DocumentType.DECEASED_VALID_ID,
+    'indigency': BurialDocument.DocumentType.INDIGENCY,
+    'list_permit': BurialDocument.DocumentType.LIST_PERMIT,
+    'valid_id': BurialDocument.DocumentType.VALID_ID,
+}
+
+
+def save_application_documents(uploads, field):
+    storage_config = settings.STORAGES['default']
+    if storage_config['BACKEND'] != 'storages.backends.s3.S3Storage':
+        for document, upload in uploads:
+            document.document_file = field.storage.save(document.document_file.name, upload, max_length=field.max_length)
+        return
+
+    def save(document, upload):
+        if getattr(cloud_storage, 'config', None) is not storage_config:
+            cloud_storage.backend = storages.create_storage(storage_config)
+            cloud_storage.config = storage_config
+        document.document_file = cloud_storage.backend.save(document.document_file.name, upload, max_length=field.max_length)
+
+    futures = [cloud_uploads.submit(save, document, upload) for document, upload in uploads]
+    # Wait for the whole batch before cleanup can run.
+    wait(futures)
+    for future in futures:
+        future.result()
 
 
 class BurialApplicationCreateSerializer(TitleCaseModelSerializer):
@@ -67,16 +109,7 @@ class BurialApplicationCreateSerializer(TitleCaseModelSerializer):
         data['family_members'] = member_serializer.validated_data
 
         request = self.context.get('request')
-        required_files = [
-            'funeral_contract',
-            'death_certificate',
-            'deceased_valid_id',
-            'valid_id',
-            'indigency',
-            'list_permit',
-        ]
-        uploaded_files = set(request.FILES.keys())
-        missing = [field for field in required_files if field not in uploaded_files]
+        missing = [field for field in APPLICATION_DOCUMENT_TYPES if field not in request.FILES]
         if missing:
             raise serializers.ValidationError({'documents': f'Missing required documents: {", ".join(missing)}'})
 
@@ -100,28 +133,39 @@ class BurialApplicationCreateSerializer(TitleCaseModelSerializer):
         if request and request.user.is_authenticated:
             validated_data['submitted_by'] = request.user
 
-        application = BurialApplication.objects.create(**validated_data)
-        FamilyCompositionMember.objects.bulk_create([
-            FamilyCompositionMember(application=application, **member) for member in family_members
-        ])
-        file_map = {
-            'funeral_contract': BurialDocument.DocumentType.FUNERAL_CONTRACT,
-            'death_certificate': BurialDocument.DocumentType.DEATH_CERTIFICATE,
-            'deceased_valid_id': BurialDocument.DocumentType.DECEASED_VALID_ID,
-            'indigency': BurialDocument.DocumentType.INDIGENCY,
-            'list_permit': BurialDocument.DocumentType.LIST_PERMIT,
-            'valid_id': BurialDocument.DocumentType.VALID_ID,
-        }
+        from api.shared.workflow import NotificationEngine
 
-        for field_name, document_type in file_map.items():
-            upload = request.FILES.get(field_name)
-            if upload:
-                BurialDocument.objects.create(
-                    application=application,
-                    document_type=document_type,
-                    document_file=upload,
-                    uploaded_by=request.user if request.user.is_authenticated else None,
-                )
+        application = BurialApplication(**validated_data)
+        document_field = BurialDocument._meta.get_field('document_file')
+        uploads = []
+        for field_name, document_type in APPLICATION_DOCUMENT_TYPES.items():
+            upload = request.FILES[field_name]
+            document = BurialDocument(
+                application=application, document_type=document_type,
+                file_name=upload.name, file_size=upload.size, mime_type=upload.content_type or '',
+                uploaded_by=validated_data.get('submitted_by'),
+            )
+            # A unique key lets rollback clean up completed or ambiguous uploads.
+            filename = document.file_version.hex + PurePath(upload.name).suffix
+            document.document_file = document_field.generate_filename(document, filename)
+            uploads.append((document, upload))
+
+        try:
+            save_application_documents(uploads, document_field)
+            with transaction.atomic():
+                application.save()
+                FamilyCompositionMember.objects.bulk_create([
+                    FamilyCompositionMember(application=application, **member) for member in family_members
+                ])
+                BurialDocument.objects.bulk_create([document for document, _ in uploads])
+                NotificationEngine.send_status_notification(application, application.status)
+        except Exception:
+            for document, _ in uploads:
+                try:
+                    document_field.storage.delete(document.document_file.name)
+                except Exception:
+                    logger.warning('Could not clean up a staged burial document after submission failed.')
+            raise
 
         return application
 

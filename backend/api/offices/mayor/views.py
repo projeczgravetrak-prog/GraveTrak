@@ -298,10 +298,12 @@ class MayorApplicationActions:
         try:
             start_date = date.fromisoformat(request.query_params.get('start_date', timezone.localdate().isoformat()))
             days = min(max(int(request.query_params.get('days', 14)), 1), 60)
-            slots = AppointmentScheduler.available_slots(start_date, days)
+            config = AppointmentScheduler.configuration()
+            slots = AppointmentScheduler.available_slots(
+                start_date, days, config=config, first_day_only=request.query_params.get('first_day_only') == '1',
+            )
         except (ValueError, SchedulingError) as exc:
             return Response({'detail': str(exc)}, status=status.HTTP_400_BAD_REQUEST)
-        config = AppointmentScheduler.configuration()
         return Response({'slots': slots, 'configuration': {
             'opening_time': config['opening_time'].strftime('%H:%M') if config['opening_time'] else None,
             'closing_time': config['closing_time'].strftime('%H:%M') if config['closing_time'] else None,
@@ -324,7 +326,7 @@ class MayorApplicationActions:
         if not application.document_completeness['ready_for_further_processing']:
             return Response({'detail': 'All required documents must be complete before scheduling.'}, status=400)
         try:
-            slots = AppointmentScheduler.available_slots(timezone.localdate(), 60)
+            slots = AppointmentScheduler.available_slots(timezone.localdate(), 60, first_day_only=True)
             if not slots:
                 raise SchedulingError('No available appointment slot was found in the configured range.')
             slot = slots[0]

@@ -320,8 +320,12 @@ export function fetchColumbariums(options = {}) {
   return nicheInventoryRequest;
 }
 
-export function fetchOfficeColumbariums() {
-  if (officeNicheInventoryCache?.expiresAt > Date.now()) {
+export function fetchNicheCapacity(signal) {
+  return apiFetch('/columbariums/?scope=active&view=capacity', { signal });
+}
+
+export function fetchCompactColumbariums({ fresh = false } = {}) {
+  if (!fresh && officeNicheInventoryCache?.expiresAt > Date.now()) {
     return Promise.resolve(officeNicheInventoryCache.data);
   }
 
@@ -358,10 +362,11 @@ export function completeDocumentReview(applicationId) {
   });
 }
 
-export function fetchAvailableAppointmentSlots(applicationId, startDate, days = 14) {
+export function fetchAvailableAppointmentSlots(applicationId, startDate, days = 14, { firstDayOnly, signal } = {}) {
   const query = new URLSearchParams({ days: String(days) });
   if (startDate) query.set('start_date', startDate);
-  return apiFetch(`/burial-applications/${applicationId}/available-appointment-slots/?${query}`);
+  if (firstDayOnly) query.set('first_day_only', '1');
+  return apiFetch(`/burial-applications/${applicationId}/available-appointment-slots/?${query}`, { signal });
 }
 
 export function autoScheduleNextAppointment(applicationId, payload) {
