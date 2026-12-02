@@ -4,7 +4,7 @@ import { announceCauseAnalyticsMutation } from './utils/cmo/causeAnalyticsUpdate
 import { alignSectionFeature, sectionGeometryForSave } from './utils/shared/maps/sectionAlignment.js';
 import { alignPathwayCollection, pathwayGeometryForSave } from './utils/shared/maps/pathwayAlignment.js';
 // Connect directly to Django backend to prevent Vite proxy HTML fallback errors
-import { timedFetch } from './utils/shared/http.js';
+import { fetchWithUploadProgress, timedFetch } from './utils/shared/http.js';
 export const API_BASE = import.meta.env.DEV ? 'http://127.0.0.1:8000/api' : (import.meta.env.VITE_API_BASE || '/api');
 
 const NICHE_INVENTORY_CACHE_TTL = 30_000;
@@ -72,7 +72,7 @@ export const restoreOperationsReport = id => apiFetch(`/operations-reports/${id}
 export const saveLovedOne = (data) => apiFetch('/saved-graves/', { method: 'POST', body: JSON.stringify(data) });
 export const removeLovedOne = (id) => apiFetch(`/saved-graves/${id}/`, { method: 'DELETE' });
 
-async function apiFetch(path, { authToken: token = getToken(), ...options } = {}) {
+async function apiFetch(path, { authToken: token = getToken(), onUploadProgress, ...options } = {}) {
   const headers = {
     ...(options.headers || {}),
   };
@@ -88,12 +88,15 @@ async function apiFetch(path, { authToken: token = getToken(), ...options } = {}
   const url = `${API_BASE}${path}`;
 
   try {
-    const response = await timedFetch(url, {
+    const request = {
       credentials: 'include',
       ...(token ? { cache: 'no-store' } : {}),
       ...options,
       headers,
-    });
+    };
+    const response = onUploadProgress
+      ? await fetchWithUploadProgress(url, request, onUploadProgress)
+      : await timedFetch(url, request);
 
     const data = await response.json().catch(() => null);
     if (!response.ok) {
@@ -130,6 +133,9 @@ async function apiFetch(path, { authToken: token = getToken(), ...options } = {}
       announceNicheInventoryChange();
     }
     announceCauseAnalyticsMutation(path, options.method);
+    if (isWrite && /^\/(burial-applications|interview-schedules|mayor-record-archives)(?:\/|\?)/.test(path)) {
+      window.dispatchEvent(new Event('gravetrak:mayor-queue-changed'));
+    }
     return data;
   } catch (error) {
     if (error instanceof TypeError && error.message.includes('fetch')) {
@@ -255,11 +261,36 @@ export function deleteGrave(id) {
   });
 }
 
-export function submitBurialApplication(formData) {
+export function submitBurialApplication(formData, onUploadProgress) {
   return apiFetch('/burial-applications/', {
     method: 'POST',
     body: formData,
+    onUploadProgress,
   });
+}
+
+export async function findApplicationSubmission(key) {
+  try {
+    return await apiFetch('/burial-applications/submission-status/?' + new URLSearchParams({ key }));
+  } catch (error) {
+    if (error.status === 404) return null;
+    throw error;
+  }
+}
+
+
+export function fetchMayorApplicationQueue(filters, signal) {
+  const params = new URLSearchParams(filters);
+  params.set('view', 'queue');
+  return apiFetch('/burial-applications/?' + params, { signal });
+}
+
+export function fetchMayorWorkspaceRevision(signal) {
+  return apiFetch('/burial-applications/workspace-revision/', { signal });
+}
+
+export function fetchPlotCapacity(signal) {
+  return apiFetch('/burial-plots/capacity/?scope=active', { signal });
 }
 
 export function fetchBurialApplications({ view, ...options } = {}) {

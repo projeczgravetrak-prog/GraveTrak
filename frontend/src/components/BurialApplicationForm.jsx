@@ -1,6 +1,6 @@
 import { REQUIRED_DOCUMENTS, DOCUMENT_ACCEPT, MAX_DOCUMENT_SIZE_MB } from '../data/burialRequirements.js';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { submitBurialApplication } from '../api.js';
+import { findApplicationSubmission, submitBurialApplication } from '../api.js';
 import CustomDatePicker from './CustomDatePicker.jsx';
 import './BurialApplicationForm.css';
 import { toTitleCase, titleCaseOnBlur } from '../utils/shared/titleCase.js';
@@ -95,6 +95,8 @@ export default function BurialApplicationForm({ active, userInfo, onSuccess }) {
   const [success, setSuccess] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const submissionInFlight = useRef(false);
+  const submissionKey = useRef(null);
+  const [uploadState, setUploadState] = useState(null);
   const [showConfirmModal, setShowConfirmModal] = useState(false);
   const needsBarangays = step > 0 && barangays.length === 0;
 
@@ -268,10 +270,28 @@ export default function BurialApplicationForm({ active, userInfo, onSuccess }) {
     if (submissionInFlight.current) return;
     submissionInFlight.current = true;
     setSubmitting(true);
+    setUploadState({ phase: 'uploading', percent: null });
     setError('');
+    const account = userInfo?.id || userInfo?.email;
+    const keyStorage = account ? 'gravetrak:application-submission:' + account : null;
 
     try {
+      let key = submissionKey.current;
+      if (!key && keyStorage) {
+        try { key = sessionStorage.getItem(keyStorage); } catch { /* The current form can still retry in memory. */ }
+      }
+      let receipt = null;
+      if (key && account) {
+        setUploadState({ phase: 'checking', percent: null });
+        receipt = await findApplicationSubmission(key);
+      }
+      if (!key && account) {
+        key = crypto.randomUUID();
+        submissionKey.current = key;
+        try { sessionStorage.setItem(keyStorage, key); } catch { /* Keep the key in memory if storage is blocked. */ }
+      }
       const formData = new FormData();
+      if (key && account) formData.append('submission_key', key);
       const fullName = `${deceasedFirstName.trim()} ${deceasedMI.trim() ? deceasedMI.trim() + ' ' : ''}${deceasedLastName.trim()}${deceasedSuffix.trim() ? ' ' + deceasedSuffix.trim() : ''}`.replace(/\s+/g, ' ').trim();
       
       let finalAge = deceasedAge.toString().trim();
@@ -329,7 +349,14 @@ export default function BurialApplicationForm({ active, userInfo, onSuccess }) {
         }
       });
 
-      await submitBurialApplication(formData);
+      if (!receipt) {
+        setUploadState({ phase: 'uploading', percent: null });
+        await submitBurialApplication(formData, (phase, percent) => setUploadState({ phase, percent }));
+      }
+      submissionKey.current = null;
+      if (keyStorage) {
+        try { sessionStorage.removeItem(keyStorage); } catch { /* The application was already saved. */ }
+      }
       setShowConfirmModal(false);
       setStep(0);
       setClientName(''); setClientAge(''); setClientGender(''); setClientCivilStatus('');
@@ -361,7 +388,9 @@ export default function BurialApplicationForm({ active, userInfo, onSuccess }) {
       if (onSuccess) {
         onSuccess();
       } else {
-        setSuccess('Your burial application has been submitted successfully. A cemetery officer will review it shortly.');
+        setSuccess(receipt
+          ? 'Your burial application was already received. Reference ' + receipt.application_id + '.'
+          : 'Your burial application has been submitted successfully. A cemetery officer will review it shortly.');
       }
     } catch (err) {
       setShowConfirmModal(false);
@@ -369,6 +398,7 @@ export default function BurialApplicationForm({ active, userInfo, onSuccess }) {
     } finally {
       submissionInFlight.current = false;
       setSubmitting(false);
+      setUploadState(null);
     }
   };
 
@@ -756,6 +786,13 @@ export default function BurialApplicationForm({ active, userInfo, onSuccess }) {
               </dl>
               <div className="application-actions">
                 <button className="btn btn-ghost" onClick={() => setShowConfirmModal(false)} disabled={submitting}>Back to application</button>
+                {submitting && <div role="status" className="application-upload-status">
+                  {uploadState?.phase === 'checking' ? 'Checking for an existing submission?'
+                    : uploadState?.phase === 'saving' ? 'Documents uploaded. Saving your application?'
+                    : uploadState?.percent == null ? 'Uploading documents?' : 'Uploading documents ? ' + uploadState.percent + '%'}
+                  {uploadState?.phase === 'uploading' && <progress aria-label="Document upload progress"
+                    max={100} value={uploadState.percent ?? undefined} />}
+                </div>}
                 <button className="btn btn-primary" onClick={handleSubmit} disabled={submitting}>
                   {submitting ? 'Submitting...' : 'Submit application'}
                 </button>

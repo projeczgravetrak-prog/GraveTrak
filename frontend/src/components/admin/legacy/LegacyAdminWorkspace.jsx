@@ -1,6 +1,7 @@
 import PlanningZonesPanel from '../cpdo/PlanningZonesPanel.jsx';
 import CPDOMapControls from '../cpdo/CPDOMapControls.jsx';
 import useMayorRecordArchive from '../../../hooks/useMayorRecordArchive.js';
+import useMayorApplicationQueue from '../../../hooks/useMayorApplicationQueue.js';
 import { closedTransfer, visibleOfficeRecords } from '../../../utils/cmo/mayorArchive.js';
 import { toTitleCase } from '../../../utils/shared/titleCase.js';
 import { getAuthToken } from '../../../utils/shared/authSession.js';
@@ -94,6 +95,9 @@ import {
   updateUser,
   fetchCompactColumbariums,
   fetchNicheCapacity,
+  fetchPlotCapacity,
+  fetchMayorApplicationQueue,
+  fetchMayorWorkspaceRevision,
   saveNicheOccupants,
   archiveNicheOccupants,
   restoreNicheOccupants,
@@ -160,6 +164,44 @@ const UNKNOWN_PLOT_COLOR = '#CBD5E1';
 const getRecordCemetery = analyticsCemetery;
 const isAssignedStatus = status => status === 'slot_assigned' || status === 'fully_approved';
 const isFinalizedApplication = app => isAssignedStatus(app.status) || app.status === 'completed';
+
+function normalizeOfficeApplication(app) {
+  // Approval/assignment/completion must come from the saved API record.
+  const st = String(app.status || 'pending').toLowerCase();
+  let display = app.status_display || st;
+
+  if (st === 'approved') display = 'Approved';
+  else if (st === 'documents_complete') display = 'Ready for Scheduling';
+  else if (st === 'rejected') display = 'Disapproved';
+  else if (['scheduled', 'for_interview'].includes(st)) display = 'Scheduled';
+  else if (isAssignedStatus(st)) display = 'Approved & Assigned';
+  else if (st === 'completed') display = 'Completed';
+  else if (st === 'action_required') display = 'Action Required';
+  else if (['pending_review', 'pending', 'review'].includes(st.toLowerCase())) display = 'In Review';
+
+  let calcAge = app.deceased_age;
+  if (app.deceased_date_of_birth) {
+    const bDate = new Date(app.deceased_date_of_birth);
+    const eDate = app.deceased_date_of_death ? new Date(app.deceased_date_of_death) : new Date();
+    let age = eDate.getFullYear() - bDate.getFullYear();
+    const m = eDate.getMonth() - bDate.getMonth();
+    if (m < 0 || (m === 0 && eDate.getDate() < bDate.getDate())) {
+      age--;
+    }
+    if (!isNaN(age) && age >= 0) calcAge = age;
+  }
+
+  const interview = app.interview_info;
+  return {
+    ...app,
+    status: st,
+    status_display: display,
+    deceased_age: calcAge !== null && calcAge !== undefined && calcAge !== '' ? calcAge.toString() : '',
+    interview_date: interview?.scheduled_date || app.interview_date,
+    interview_time: interview?.scheduled_time || app.interview_time,
+    interview_location: interview?.location || app.interview_location
+  };
+}
 
 function belongsToCemeteryOrIsUnassigned(record, cemetery) {
   const recordCemetery = getRecordCemetery(record);
@@ -536,6 +578,22 @@ export function LegacyAdminWorkspace({ active, role, roleInfo: currentRoleInfo, 
   }, [active, isMayorRole, selectedPanel, causeAnalyticsVisible]);
   const [mayorNicheCapacity, setMayorNicheCapacity] = useState(null);
   const [mayorNicheCapacityError, setMayorNicheCapacityError] = useState('');
+  const [mayorPlotCapacity, setMayorPlotCapacity] = useState(null);
+  const [mayorPlotCapacityError, setMayorPlotCapacityError] = useState('');
+  useEffect(() => {
+    if (!active || !isMayorRole || selectedPanel !== 'panel-mayor-dash') return;
+    const controller = new AbortController();
+    fetchPlotCapacity(controller.signal).then(result => {
+      if (!Array.isArray(result.capacity)) throw new Error('Plot totals could not be loaded.');
+      if (!controller.signal.aborted) {
+        setMayorPlotCapacity(result.capacity);
+        setMayorPlotCapacityError('');
+      }
+    }).catch(error => {
+      if (!controller.signal.aborted) setMayorPlotCapacityError(error.message);
+    });
+    return () => controller.abort();
+  }, [active, isMayorRole, selectedPanel]);
   useEffect(() => {
     if (!active || !isMayorRole || selectedPanel !== 'panel-mayor-dash') return;
     const controller = new AbortController();
@@ -1559,43 +1617,7 @@ const paginatedUsers = filteredUsers.slice((userPage - 1) * USER_PAGE_SIZE, user
 
 
           
-          const mergedData = data.map(app => {
-            // Approval/assignment/completion must come from the saved API record.
-            const st = String(app.status || 'pending').toLowerCase();
-            let display = app.status_display || st;
-            
-            if (st === 'approved') display = 'Approved';
-            else if (st === 'documents_complete') display = 'Ready for Scheduling';
-            else if (st === 'rejected') display = 'Disapproved';
-            else if (['scheduled', 'for_interview'].includes(st)) display = 'Scheduled';
-            else if (isAssignedStatus(st)) display = 'Approved & Assigned';
-            else if (st === 'completed') display = 'Completed';
-            else if (st === 'action_required') display = 'Action Required';
-            else if (['pending_review', 'pending', 'review'].includes(st.toLowerCase())) display = 'In Review';
-            
-            let calcAge = app.deceased_age;
-            if (app.deceased_date_of_birth) {
-              const bDate = new Date(app.deceased_date_of_birth);
-              const eDate = app.deceased_date_of_death ? new Date(app.deceased_date_of_death) : new Date();
-              let age = eDate.getFullYear() - bDate.getFullYear();
-              const m = eDate.getMonth() - bDate.getMonth();
-              if (m < 0 || (m === 0 && eDate.getDate() < bDate.getDate())) {
-                age--;
-              }
-              if (!isNaN(age) && age >= 0) calcAge = age;
-            }
-
-            const interview = null;
-            return { 
-              ...app, 
-              status: st, 
-              status_display: display,
-              deceased_age: calcAge !== null && calcAge !== undefined && calcAge !== '' ? calcAge.toString() : '',
-              interview_date: interview?.date || app.interview_date,
-              interview_time: interview?.time || app.interview_time,
-              interview_location: interview?.location || app.interview_location
-            };
-          });
+          const mergedData = data.map(normalizeOfficeApplication);
           
           mergedData.sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
 
@@ -1628,16 +1650,49 @@ const paginatedUsers = filteredUsers.slice((userPage - 1) * USER_PAGE_SIZE, user
   }, [isMayorRole]);
 
   useEffect(() => {
-    if (!active || !isMayorRole) return;
+    if (!active || !isMayorRole || !['panel-mayor-dash', 'panel-reports'].includes(selectedPanel)) return;
     const controller = new AbortController();
     let timer;
+    let revision;
+    let lastFull = 0;
+    let refreshing = false;
     const refresh = async () => {
-      if (!document.hidden) await loadApps(controller.signal, { background: true });
-      if (!controller.signal.aborted) timer = setTimeout(refresh, 15000);
+      if (refreshing || document.hidden || controller.signal.aborted) return;
+      refreshing = true;
+      clearTimeout(timer);
+      try {
+        if (!lastFull) {
+          const [current] = await Promise.allSettled([
+            fetchMayorWorkspaceRevision(controller.signal), loadApps(controller.signal, { background: true }),
+          ]);
+          if (current.status === 'fulfilled') revision = JSON.stringify(current.value);
+          lastFull = Date.now();
+        } else {
+          const next = JSON.stringify(await fetchMayorWorkspaceRevision(controller.signal));
+          if (!controller.signal.aborted && (revision !== next || mayorAppPollSnapshot.current === null || Date.now() - lastFull >= 120000)) {
+            await loadApps(controller.signal, { background: true });
+            revision = next;
+            lastFull = Date.now();
+          }
+        }
+      } catch {
+        if (!controller.signal.aborted && Date.now() - lastFull >= 60000) {
+          await loadApps(controller.signal, { background: true });
+          lastFull = Date.now();
+        }
+      } finally {
+        refreshing = false;
+        if (!document.hidden && !controller.signal.aborted) timer = setTimeout(refresh, 15000);
+      }
     };
     refresh();
-    return () => { controller.abort(); clearTimeout(timer); };
-  }, [active, isMayorRole, loadApps]);
+    document.addEventListener('visibilitychange', refresh);
+    return () => {
+      controller.abort();
+      clearTimeout(timer);
+      document.removeEventListener('visibilitychange', refresh);
+    };
+  }, [active, isMayorRole, selectedPanel, loadApps]);
 
   // One-Time Auto Reset of Data for Fresh Start with new Date Fields
   useEffect(() => {
@@ -1670,16 +1725,32 @@ const paginatedUsers = filteredUsers.slice((userPage - 1) * USER_PAGE_SIZE, user
   const planningSectionCounts = useMemo(() => new Map(inventorySectionTotals(planningInventory, []).map(
     item => [normalizeSectionName(item.name), item]
   )), [planningInventory]);
-  const submitOfficeSearch = useCallback(() => {
-    const query = officeSearchQuery.trim().toLowerCase();
-    if (!query) return;
+  const officeSearchRequest = useRef(0);
+  const submitOfficeSearch = useCallback(async () => {
+    const input = officeSearchQuery.trim();
+    if (!input) return;
+    const version = ++officeSearchRequest.current;
+    const query = input.toLowerCase();
     const matches = value => String(value || '').toLowerCase().includes(query);
-    const applicationMatch = allBurialApplications.find(app => matches(app.application_id) || matches(app.deceased_name) || matches(app.applicant_name));
+    let applicationMatch;
+    if (isMayorRole) {
+      try {
+        const result = await fetchMayorApplicationQueue({ stage: 'all', search: input, page: 1, identity_only: true });
+        if (version !== officeSearchRequest.current) return;
+        applicationMatch = result.results?.[0];
+      } catch (error) {
+        if (version === officeSearchRequest.current) showToast(error.message, 'error');
+        return;
+      }
+    } else {
+      applicationMatch = allBurialApplications.find(app => matches(app.application_id) || matches(app.deceased_name) || matches(app.applicant_name));
+    }
     const graveMatch = graveData.find(grave => matches(grave.grave_id) || matches(grave.name) || matches(grave.location));
     const nicheMatch = columbariumSlots.find(slot => matches(slot.id) || matches(slot.name) || matches(slot.section));
 
     if (applicationMatch) {
-      setApplicationSearch(officeSearchQuery.trim());
+      changeApplicationSearch(input);
+      changeApplicationFilters({ from: '', to: '' });
       setSelectedPanel('panel-approvals');
       const applicationStatus = String(applicationMatch.status || '').toLowerCase();
       setAppTab(isFinalizedApplication(applicationMatch)
@@ -1688,7 +1759,7 @@ const paginatedUsers = filteredUsers.slice((userPage - 1) * USER_PAGE_SIZE, user
         ? 'approved'
         : ['scheduled', 'for_interview'].includes(applicationStatus)
         ? 'scheduled'
-        : 'pending');
+        : ['cancelled', 'rejected'].includes(applicationStatus) ? 'cancelled' : 'pending');
       return;
     }
     if (graveMatch) {
@@ -1705,7 +1776,7 @@ const paginatedUsers = filteredUsers.slice((userPage - 1) * USER_PAGE_SIZE, user
       return;
     }
     showToast(`No records found for “${officeSearchQuery.trim()}”.`, 'info');
-  }, [officeSearchQuery, allBurialApplications, graveData, columbariumSlots, showToast]);
+  }, [officeSearchQuery, isMayorRole, allBurialApplications, graveData, columbariumSlots, showToast, changeApplicationSearch, changeApplicationFilters]);
 
   const sectionColorGetterRef = useRef(() => SECTION_UTILIZATION_COLORS.low);
   const graveDataRef = useRef([]);
@@ -1969,7 +2040,7 @@ const paginatedUsers = filteredUsers.slice((userPage - 1) * USER_PAGE_SIZE, user
           }).catch(error => console.warn('Niche inventory refresh failed:', error.message));
 
         } else if (e.key === 'gravetrak_new_app_trigger' && active) {
-          if (isMayorRole) loadApps();
+          if (isMayorRole) window.dispatchEvent(new Event('gravetrak:mayor-queue-changed'));
           setToast({ show: true, message: 'New application received! Dashboard updated.', type: 'success' });
           setTimeout(() => setToast(p => ({ ...p, show: false })), 4000);
           } else if (e.key === 'gravetrak_new_service_request' && active) {
@@ -2081,7 +2152,7 @@ const paginatedUsers = filteredUsers.slice((userPage - 1) * USER_PAGE_SIZE, user
   const mayorPlotsRequested = useRef(false);
   const mayorNichesRequested = useRef(false);
   const mayorNeedsNicheRecords = isMayorRole && ['panel-columbarium', 'panel-columbarium-records', 'panel-reports'].includes(selectedPanel);
-  const mayorNeedsPlots = isMayorRole && (selectedPanel === 'panel-mayor-dash' || mayorNeedsNicheRecords);
+  const mayorNeedsPlots = isMayorRole && mayorNeedsNicheRecords;
   useEffect(() => {
     if (!active || (isMayorRole && (!mayorNeedsPlots || mayorPlotsRequested.current))) return;
     if (isMayorRole) mayorPlotsRequested.current = true;
@@ -4398,7 +4469,7 @@ const paginatedUsers = filteredUsers.slice((userPage - 1) * USER_PAGE_SIZE, user
       throw err;
     }
 
-    const appToSchedule = pendingApps.find((a) => a.id === id) || approvedApps.find((a) => a.id === id) || scheduledApps.find((a) => a.id === id);
+    const appToSchedule = selectedAppForInterview;
     if (appToSchedule) {
       const scheduledApp = {
         ...appToSchedule, 
@@ -4434,7 +4505,7 @@ const paginatedUsers = filteredUsers.slice((userPage - 1) * USER_PAGE_SIZE, user
     setAppTab('scheduled');
     setIsInterviewModalOpen(false);
     setSelectedAppForInterview(null);
-    loadApps();
+    applicationQueue.refresh();
   };
 
   const handleCancelInterview = (app) => {
@@ -4817,7 +4888,15 @@ const paginatedUsers = filteredUsers.slice((userPage - 1) * USER_PAGE_SIZE, user
     const counts = {};
     for (const cemetery of ['old', 'new']) {
       const local = item => getRecordCemetery(item) === cemetery;
-      const inventory = burialCapacity([...graveData, ...groundPlots].filter(local));
+      const plotRows = selectedPanel === 'panel-mayor-dash' && mayorPlotCapacity !== null
+        ? mayorPlotCapacity : groundPlots;
+      const inventory = burialCapacity(graveData.filter(local));
+      for (const row of plotRows) {
+        if (!local(row)) continue;
+        const count = row.count ?? 1;
+        inventory.total += count;
+        inventory[occupancyBucket(row)] += count;
+      }
       const rows = selectedPanel === 'panel-mayor-dash' && mayorNicheCapacity !== null
         ? mayorNicheCapacity : columbariumSlots;
       const niches = burialCapacity([]);
@@ -4834,8 +4913,10 @@ const paginatedUsers = filteredUsers.slice((userPage - 1) * USER_PAGE_SIZE, user
     }
     return { counts, capacity: ['old', 'new'].map(cemetery => ({ cemetery, ...counts[cemetery],
       rate: counts[cemetery].total ? Math.round((counts[cemetery].total - counts[cemetery].available) / counts[cemetery].total * 100) : 0 })) };
-  }, [graveData, groundPlots, columbariumSlots, mayorNicheCapacity, selectedPanel]);
+  }, [graveData, groundPlots, columbariumSlots, mayorNicheCapacity, mayorPlotCapacity, selectedPanel]);
   const cemeteryCapacity = mayorInventoryAnalytics.capacity;
+  const mayorPlotsReady = inventoryLoadReady.plots ||
+    (selectedPanel === 'panel-mayor-dash' && mayorPlotCapacity !== null);
   const mayorNichesReady = inventoryLoadReady.niches ||
     (selectedPanel === 'panel-mayor-dash' && mayorNicheCapacity !== null);
   const overallCapacity = cemeteryCapacity.find(row => row.cemetery === activeMayorCemetery)
@@ -4970,7 +5051,7 @@ const paginatedUsers = filteredUsers.slice((userPage - 1) * USER_PAGE_SIZE, user
     // Refreshing a trend report must retain its scope even after the office
     // has visited the separate reporting page and loaded its period metrics.
     if (newReport.analyticsScope) {
-      if (mayorApplicationsError || burialRecordsError || plotDataError || mayorGravesError || mayorApplicationsLoading || burialRecordsLoading || !inventoryLoadReady.plots || !mayorNichesReady || !mayorGravesReady) {
+      if (mayorApplicationsError || burialRecordsError || plotDataError || mayorGravesError || mayorApplicationsLoading || burialRecordsLoading || !mayorPlotsReady || !mayorNichesReady || !mayorGravesReady) {
         showToast('Wait for application, burial and inventory records to load successfully before preparing a report.', 'error');
         return;
       }
@@ -5005,7 +5086,7 @@ Date: ${new Date().toLocaleString()}`;
       setNewReport({ title: `Operations Report - ${activeReportPeriodLabel}`, content });
       return;
     }
-    if (mayorApplicationsError || burialRecordsError || plotDataError || mayorGravesError || mayorApplicationsLoading || burialRecordsLoading || !inventoryLoadReady.plots || !mayorNichesReady || !mayorGravesReady) {
+    if (mayorApplicationsError || burialRecordsError || plotDataError || mayorGravesError || mayorApplicationsLoading || burialRecordsLoading || !mayorPlotsReady || !mayorNichesReady || !mayorGravesReady) {
       showToast('Wait for application, burial and inventory records to load successfully before preparing a report.', 'error');
       return;
     }
@@ -5065,38 +5146,39 @@ Date: ${new Date().toLocaleString()}`;
           } catch (error) { errors.push('Rejected records remain in Cancelled / Rejected: ' + error.message); }
         }
         setSelectedPendingApps([]);
-        await loadApps();
+        applicationQueue.refresh();
         if (errors.length) showToast(errors.join(' '), 'error');
       } finally { archiveActionLock.current = false; setArchiveActionBusy(false); }
     });
   };
 
   const applicationSearchResultsQuery = useDeferredValue(applicationSearch);
-  const filteredPendingApps = useMemo(() => selectApplicationList(pendingApps, applicationSearchResultsQuery, applicationFilters), [pendingApps, applicationSearchResultsQuery, applicationFilters]);
-  const filteredApprovedApps = useMemo(() => selectApplicationList(approvedApps, applicationSearchResultsQuery, applicationFilters), [approvedApps, applicationSearchResultsQuery, applicationFilters]);
-  const filteredScheduledApps = useMemo(() => selectApplicationList(scheduledApps, applicationSearchResultsQuery, applicationFilters), [scheduledApps, applicationSearchResultsQuery, applicationFilters]);
   const finalizedApps = useMemo(() => visibleOfficeRecords(allBurialApplications.filter(isFinalizedApplication), mayorArchive.rows, 'application'), [allBurialApplications, mayorArchive.rows]);
   const finalizedCompleted = finalizedApps.filter(app => app.status === 'completed').length;
-  const filteredFinalizedApps = useMemo(() => selectApplicationList(finalizedApps, applicationSearchResultsQuery, applicationFilters), [finalizedApps, applicationSearchResultsQuery, applicationFilters]);
-  const filteredCancelledApps = useMemo(() => selectApplicationList(visibleOfficeRecords(cancelledApps, mayorArchive.rows, 'application'), applicationSearchResultsQuery, applicationFilters), [cancelledApps, mayorArchive.rows, applicationSearchResultsQuery, applicationFilters]);
-  const filteredAllTransferRequests = useMemo(() => selectApplicationList(visibleOfficeRecords(transferRecordView === 'closed' ? closedTransferRequests : allTransferRequests, mayorArchive.rows, 'transfer'), applicationSearchResultsQuery, applicationFilters), [transferRecordView, closedTransferRequests, allTransferRequests, mayorArchive.rows, applicationSearchResultsQuery, applicationFilters]);
-  const applicationsByTab = {
-    pending: filteredPendingApps,
-    approved: filteredApprovedApps,
-    scheduled: filteredScheduledApps,
-    completed: filteredFinalizedApps,
-    cancelled: filteredCancelledApps,
-    transfer: filteredAllTransferRequests,
-  };
-  const applicationPageSize = 10;
-  const paginatedApplications = Object.fromEntries(Object.entries(applicationsByTab).map(([tab, items]) => {
-    const pages = Math.max(1, Math.ceil(items.length / applicationPageSize));
-    const page = Math.min(applicationPages[tab] || 1, pages);
-    return [tab, items.slice((page - 1) * applicationPageSize, page * applicationPageSize)];
-  }));
-  const currentApplicationList = applicationsByTab[appTab] || [];
-  const currentApplicationPages = Math.max(1, Math.ceil(currentApplicationList.length / applicationPageSize));
-  const currentApplicationPage = Math.min(applicationPages[appTab] || 1, currentApplicationPages);
+  const filteredTransfers = useMemo(() => selectApplicationList(visibleOfficeRecords(transferRecordView === 'closed' ? closedTransferRequests : allTransferRequests, mayorArchive.rows, 'transfer'), applicationSearchResultsQuery, applicationFilters), [transferRecordView, closedTransferRequests, allTransferRequests, mayorArchive.rows, applicationSearchResultsQuery, applicationFilters]);
+  const viewingTransfers = appTab === 'transfer';
+  const requestedApplicationPage = applicationPages[appTab] || 1;
+  const applicationQueue = useMayorApplicationQueue(active && isMayorRole && selectedPanel === 'panel-approvals', {
+    stage: viewingTransfers ? 'pending' : appTab,
+    query: applicationSearchResultsQuery,
+    from: applicationFilters.from,
+    to: applicationFilters.to,
+    order: applicationFilters.order,
+    page: viewingTransfers ? 1 : requestedApplicationPage,
+  });
+  const queueData = applicationQueue.data;
+  const queueRows = useMemo(() => queueData?.results.map(normalizeOfficeApplication) || [], [queueData]);
+  const transferPageSize = 10;
+  const currentApplicationCount = viewingTransfers ? filteredTransfers.length : (queueData?.count || 0);
+  const currentApplicationPages = viewingTransfers
+    ? Math.max(1, Math.ceil(filteredTransfers.length / transferPageSize))
+    : (queueData?.pages || 1);
+  const currentApplicationPage = viewingTransfers
+    ? Math.min(requestedApplicationPage, currentApplicationPages) : (queueData?.page || requestedApplicationPage);
+  const applicationPageSize = viewingTransfers ? transferPageSize : (queueData?.page_size || 25);
+  const currentApplicationRows = viewingTransfers
+    ? filteredTransfers.slice((currentApplicationPage - 1) * applicationPageSize, currentApplicationPage * applicationPageSize)
+    : queueRows;
   const setCurrentApplicationPage = page => setApplicationPages(current => ({ ...current, [appTab]: page }));
 
   const dashboardApproved = useMemo(() => [...approvedApps, ...scheduledApps, ...assignedApps]
@@ -6173,7 +6255,7 @@ Date: ${new Date().toLocaleString()}`;
           <MayorNotifications
             open={notifOpen} containerRef={notifRef} notices={mayorNotifications}
             loading={mayorApplicationsLoading} error={mayorApplicationsError}
-            onToggle={() => { setNotifOpen(value => !value); setInboxOpen(false); setProfileOpen(false); }}
+            onToggle={() => { if (!notifOpen) loadApps(); setNotifOpen(value => !value); setInboxOpen(false); setProfileOpen(false); }}
             onClose={() => setNotifOpen(false)} onOpen={openMayorNotification}
             onRetry={() => { setMayorApplicationsLoading(true); loadApps(); }}
           />
@@ -6692,8 +6774,8 @@ Date: ${new Date().toLocaleString()}`;
                 cemetery={activeMayorCemetery} applications={allBurialApplications} burials={confirmedBurialRecords} capacity={cemeteryCapacity}
                 applicationLoading={mayorApplicationsLoading} applicationError={mayorApplicationsError}
                 burialLoading={burialRecordsLoading} burialError={burialRecordsError}
-                inventoryLoading={!inventoryLoadReady.plots || !mayorNichesReady || !mayorGravesReady}
-                inventoryError={plotDataError || mayorGravesError || mayorNicheCapacityError}
+                inventoryLoading={!mayorPlotsReady || !mayorNichesReady || !mayorGravesReady}
+                inventoryError={plotDataError || mayorGravesError || mayorNicheCapacityError || mayorPlotCapacityError}
                 onPrepareReport={report => { setNewReport(report); setIsReportModalOpen(true); }}
               /></DeferredPanelContent>}
               {isMayorRole && <div ref={causeAnalyticsContainer}>
@@ -6896,48 +6978,48 @@ Date: ${new Date().toLocaleString()}`;
           <div className={'panel ' + (selectedPanel === 'panel-approvals' ? 'active' : '')} id="panel-approvals">
             <div className="scroll-panel applications-content">
               <ApplicationsWorkspace
-                stage={appTab} page={currentApplicationPage} counts={Object.fromEntries(Object.entries(applicationsByTab).map(([key, records]) => [key, records.length]))}
-                totalActive={pendingApps.length + approvedApps.length + scheduledApps.length}
-                totalFinalized={finalizedApps.length}
+                stage={appTab} page={currentApplicationPage} counts={{ ...queueData?.counts, transfer: filteredTransfers.length }}
+                totalActive={queueData?.total_active || 0}
+                totalFinalized={queueData?.total_finalized || 0}
                 search={applicationSearch} filters={applicationFilters} onSearch={changeApplicationSearch}
                 onFilters={changeApplicationFilters} onStage={setAppTab}
-                loading={mayorApplicationsLoading} error={mayorApplicationsError}
-                onRetry={() => { setMayorApplicationsLoading(true); loadApps(); }}>
+                loading={applicationQueue.loading} error={applicationQueue.error}
+                onRetry={applicationQueue.refresh}>
                 {mayorArchive.error && <p role="alert" className="aw-archive-error">Office archive status could not be loaded.<button type="button" className="btn btn-ghost btn-sm" onClick={mayorArchive.refresh}>Retry archive</button></p>}
                 {appTab === 'transfer' && <div className="aw-transfer-view" role="group" aria-label="Transfer request view">
                   <button type="button" className={'btn ' + (transferRecordView === 'open' ? 'btn-primary' : 'btn-ghost')} aria-pressed={transferRecordView === 'open'} onClick={() => { setTransferRecordView('open'); setApplicationPages(current => ({ ...current, transfer: 1 })); }}>Open requests</button>
                   <button type="button" className={'btn ' + (transferRecordView === 'closed' ? 'btn-primary' : 'btn-ghost')} aria-pressed={transferRecordView === 'closed'} onClick={() => { setTransferRecordView('closed'); setApplicationPages(current => ({ ...current, transfer: 1 })); }}>Closed requests</button>
                 </div>}
-                {currentApplicationList.length === 0 && <ApplicationEmptyState stage={appTab}
+                {currentApplicationCount === 0 && <ApplicationEmptyState stage={appTab}
                   filtered={Boolean(applicationSearch.trim() || applicationFilters.from || applicationFilters.to)}
                   closedTransfers={transferRecordView === 'closed'}
                   onClear={() => { changeApplicationSearch(''); changeApplicationFilters({ from: '', to: '' }); }}/>}
-                {appTab === 'pending' && filteredPendingApps.length > 0 && <ApplicationSelectionBar
-                  records={paginatedApplications.pending} selected={selectedPendingApps} onChange={setSelectedPendingApps}>
+                {appTab === 'pending' && currentApplicationRows.length > 0 && <ApplicationSelectionBar
+                  records={currentApplicationRows} selected={selectedPendingApps} onChange={setSelectedPendingApps}>
                   {selectedPendingApps.length > 0 && <button type="button" className="btn btn-sm btn-ghost aw-danger" style={{ color: 'var(--red)' }} disabled={archiveActionBusy || mayorArchive.busy || mayorArchive.loading || Boolean(mayorArchive.error)} onClick={handleBulkRejectPending}>Reject &amp; Archive {selectedPendingApps.length}</button>}
                 </ApplicationSelectionBar>}
-                {appTab === 'pending' && paginatedApplications.pending.map(app => <ApplicationCard key={app.id}
+                {appTab === 'pending' && currentApplicationRows.map(app => <ApplicationCard key={app.id}
                   application={app} stage="pending" selected={selectedPendingApps.includes(app.id)}
                   onSelect={() => setSelectedPendingApps(current => current.includes(app.id) ? current.filter(id => id !== app.id) : [...current, app.id])}
                   dateLabel={formatProcessingDate} waiting={applicationWaitingLabel(app)}
                   footer={<><button type="button" className="btn btn-ghost" onClick={() => handleOpenNotifyModal(app)}>Notify applicant</button><button type="button" className="btn btn-primary" disabled={openingDocumentsId === app.id} onClick={() => handleViewDocuments(app)}>{openingDocumentsId === app.id ? 'Opening documents…' : 'Review Documents'}<ApplicationIcon name="arrow"/></button></>}/>)}
-                {appTab === 'approved' && paginatedApplications.approved.map(app => <ApplicationCard key={app.id}
+                {appTab === 'approved' && currentApplicationRows.map(app => <ApplicationCard key={app.id}
                   application={app} stage="approved" dateLabel={formatProcessingDate}
                   footer={<button type="button" className="btn btn-primary" onClick={() => handleOpenInterviewModal(app)}><ApplicationIcon name="calendar"/>Schedule Interview</button>}/>)}
-                {appTab === 'scheduled' && paginatedApplications.scheduled.map(app => <ApplicationCard key={app.id}
+                {appTab === 'scheduled' && currentApplicationRows.map(app => <ApplicationCard key={app.id}
                   application={app} stage="scheduled" dateLabel={formatProcessingDate}
                   footer={<><button type="button" className="btn btn-ghost" onClick={() => handleOpenInterviewModal(app)}>Reschedule</button><button type="button" className="btn btn-ghost aw-danger" onClick={() => handleCancelInterview(app)}>Cancel appointment</button><div className="aw-assignment-actions"><button type="button" className="btn btn-primary" onClick={() => handleAutoAssignClick(app, 'old')}>Assign · Old Cemetery</button><button type="button" className="btn btn-primary" onClick={() => handleAutoAssignClick(app, 'new')}>Assign · New Cemetery</button></div></>}>
                   <ApplicationAppointment application={app}/>
                 </ApplicationCard>)}
-                {appTab === 'completed' && paginatedApplications.completed.map(app => <ApplicationCard key={app.id}
+                {appTab === 'completed' && currentApplicationRows.map(app => <ApplicationCard key={app.id}
                   application={app} stage="completed" dateLabel={formatProcessingDate}
                   elapsedLabel={(start, end) => formatElapsedDuration(getElapsedMilliseconds(start, end))}
                   footer={app.status === 'completed' && <button type="button" className="btn btn-ghost" disabled={archiveActionBusy || mayorArchive.busy || mayorArchive.loading || Boolean(mayorArchive.error)} onClick={() => archiveOfficeRows('application', [app.id])}>Archive application</button>}/>)}
-                {appTab === 'cancelled' && filteredCancelledApps.length > 0 && <ApplicationSelectionBar
-                  records={paginatedApplications.cancelled} selected={selectedCancelledApps} onChange={setSelectedCancelledApps}>
+                {appTab === 'cancelled' && currentApplicationRows.length > 0 && <ApplicationSelectionBar
+                  records={currentApplicationRows} selected={selectedCancelledApps} onChange={setSelectedCancelledApps}>
                   {selectedCancelledApps.length > 0 && <button type="button" className="btn btn-primary btn-sm" disabled={archiveActionBusy || mayorArchive.busy || mayorArchive.loading || Boolean(mayorArchive.error)} onClick={handleArchiveCancelledApps}>Move {selectedCancelledApps.length} to Archive</button>}
                 </ApplicationSelectionBar>}
-                {appTab === 'cancelled' && paginatedApplications.cancelled.map(app => {
+                {appTab === 'cancelled' && currentApplicationRows.map(app => {
                   let savedReasons = {};
                   try { savedReasons = JSON.parse(localStorage.getItem('gravetrak_demo_reasons') || '{}') || {}; } catch { /* The saved server reason takes priority over the optional local cache. */ }
                   return <ApplicationCard key={app.id} application={app} stage="cancelled"
@@ -6945,12 +7027,12 @@ Date: ${new Date().toLocaleString()}`;
                     onSelect={() => setSelectedCancelledApps(current => current.includes(app.id) ? current.filter(id => id !== app.id) : [...current, app.id])}
                     dateLabel={formatProcessingDate} reason={app.rejection_reason || app.cancellation_reason || savedReasons[String(app.id)] || 'No reason provided'}/>;
                 })}
-                {appTab === 'transfer' && paginatedApplications.transfer.map(request => <ApplicationTransferCard
+                {appTab === 'transfer' && currentApplicationRows.map(request => <ApplicationTransferCard
                   key={request.id} request={request} footer={request.resolved
                     ? <button type="button" className="btn btn-ghost" disabled={archiveActionBusy || mayorArchive.busy || mayorArchive.loading || Boolean(mayorArchive.error)} onClick={() => archiveOfficeRows('transfer', [request.id])}>Archive request</button>
                     : <button type="button" className="btn btn-primary" onClick={() => setViewSupportMsg(request)}>Review &amp; reply<ApplicationIcon name="arrow"/></button>}/>)}
-                {currentApplicationList.length > 0 && <nav className="admin-app-pagination" aria-label="Application pages">
-                  <span aria-live="polite">Showing {(currentApplicationPage - 1) * applicationPageSize + 1}–{Math.min(currentApplicationPage * applicationPageSize, currentApplicationList.length)} of {currentApplicationList.length} · Page {currentApplicationPage} of {currentApplicationPages}</span>
+                {currentApplicationCount > 0 && <nav className="admin-app-pagination" aria-label="Application pages">
+                  <span aria-live="polite">Showing {(currentApplicationPage - 1) * applicationPageSize + 1}–{Math.min(currentApplicationPage * applicationPageSize, currentApplicationCount)} of {currentApplicationCount} · Page {currentApplicationPage} of {currentApplicationPages}</span>
                   <div><button type="button" className="btn btn-ghost btn-sm" disabled={currentApplicationPage === 1} onClick={() => setCurrentApplicationPage(currentApplicationPage - 1)}>Previous</button><button type="button" className="btn btn-ghost btn-sm" disabled={currentApplicationPage === currentApplicationPages} onClick={() => setCurrentApplicationPage(currentApplicationPage + 1)}>Next</button></div>
                 </nav>}
               </ApplicationsWorkspace>

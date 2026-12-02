@@ -91,3 +91,15 @@
   .burial-application .application-actions .btn { width: 100%; }
   .burial-application .application-family-member { padding: 12px; }
 }
+
+.application-upload-status {
+  display: grid;
+  flex: 1 1 100%;
+  gap: 4px;
+  font-size: 13px;
+  color: var(--text-secondary);
+}
+
+.application-upload-status progress {
+  width: 100%;
+}
