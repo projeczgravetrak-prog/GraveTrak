@@ -10,6 +10,8 @@ export const API_BASE = import.meta.env.DEV ? 'http://127.0.0.1:8000/api' : (imp
 const NICHE_INVENTORY_CACHE_TTL = 30_000;
 let nicheInventoryCache = null;
 let nicheInventoryRequest = null;
+let officeNicheInventoryCache = null;
+let officeNicheInventoryVersion = 0;
 const officeReads = new Map();
 let officeReadsToken;
 
@@ -120,6 +122,8 @@ async function apiFetch(path, { authToken: token = getToken(), ...options } = {}
     const isWrite = options.method && !['GET', 'HEAD'].includes(options.method.toUpperCase());
     if (isWrite && /^\/(columbariums|cemeteries|cemetery-sections|cemetery-pathways|burial-plots|graves|burial-records|burial-applications|maintenance-requests)(?:\/|\?)/.test(path)) {
       officeReads.clear();
+      officeNicheInventoryCache = null;
+      officeNicheInventoryVersion += 1;
     }
     if (isWrite && /^\/(columbariums|cemetery-sections|burial-records|burial-applications|maintenance-requests)(?:\/|\?)/.test(path)) {
       if (/^\/columbariums(?:\/|\?)/.test(path)) clearNicheInventoryCache();
@@ -314,6 +318,27 @@ export function fetchColumbariums(options = {}) {
       throw error;
     });
   return nicheInventoryRequest;
+}
+
+export function fetchOfficeColumbariums() {
+  if (officeNicheInventoryCache?.expiresAt > Date.now()) {
+    return Promise.resolve(officeNicheInventoryCache.data);
+  }
+
+  return coalesceOfficeRead('active-office-niches', async () => {
+    const version = officeNicheInventoryVersion;
+    const response = await apiFetch('/columbariums/?scope=active&view=workspace');
+    // The previous API returns full objects while the deployments overlap.
+    const data = Array.isArray(response) ? response : response.rows.map(row => {
+      const niche = {};
+      response.fields.forEach((field, index) => { niche[field] = row[index]; });
+      return niche;
+    });
+    if (version === officeNicheInventoryVersion) {
+      officeNicheInventoryCache = { data, expiresAt: Date.now() + NICHE_INVENTORY_CACHE_TTL };
+    }
+    return data;
+  });
 }
 
 export function reviewBurialDocument(id, verificationStatus, verificationRemarks = '') {

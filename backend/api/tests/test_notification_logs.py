@@ -40,6 +40,20 @@ class NotificationLogTests(APITestCase):
         for method in ['post', 'patch', 'put', 'delete']:
             self.assertEqual(getattr(self.client, method)(self.url).status_code, 405)
 
+    @override_settings(BREVO_EMAIL_ENABLED=False, BREVO_API_KEY='', BREVO_SENDER_EMAIL='')
+    def test_email_configuration_exposes_missing_setting_names_only(self):
+        blocked = self.client.get(self.url).data
+        self.assertEqual(blocked['email_configuration_issues'], [
+            'BREVO_EMAIL_ENABLED', 'BREVO_API_KEY', 'BREVO_SENDER_EMAIL',
+        ])
+        with override_settings(BREVO_EMAIL_ENABLED=True, BREVO_API_KEY='private-test-key',
+                               BREVO_SENDER_EMAIL='private-test@example.com'):
+            ready = self.client.get(self.url)
+            self.assertEqual(ready.data['email_configuration_issues'], [])
+            self.assertNotIn(b'private-test', ready.content)
+        sms = self.client.get(self.url, {'channel': 'sms'}).data
+        self.assertNotIn('email_configuration_issues', sms)
+
     def test_read_returns_recorded_text_and_does_not_send_or_mark_read(self):
         with patch('api.shared.email_notifications.BrevoEmailProvider.send') as email_send, patch('api.shared.sms_provider.PhilSmsProvider.send') as sms_send:
             response = self.client.get(self.url)

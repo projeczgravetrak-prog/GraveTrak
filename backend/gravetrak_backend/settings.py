@@ -15,7 +15,9 @@ UNISMS_SECRET_KEY = sms_config.get('UNISMS_SECRET_KEY', '')
 UNISMS_SENDER_ID = sms_config.get('UNISMS_SENDER_ID', 'Unisoft')
 UNISMS_TEST_RECIPIENT = sms_config.get('UNISMS_TEST_RECIPIENT', '')
 PHILSMS_ENABLED = sms_config.get('PHILSMS_ENABLED', '0') == '1'
-BREVO_EMAIL_ENABLED = email_config.get('BREVO_EMAIL_ENABLED', '0') == '1'
+BREVO_EMAIL_ENABLED = email_config.get('BREVO_EMAIL_ENABLED', '0').strip().lower() in {
+    '1', 'true', 'yes', 'on',
+}
 BREVO_API_KEY = email_config.get('BREVO_API_KEY', '')
 BREVO_SENDER_EMAIL = email_config.get('BREVO_SENDER_EMAIL', '')
 BREVO_SENDER_NAME = email_config.get('BREVO_SENDER_NAME', 'GraveTrak')

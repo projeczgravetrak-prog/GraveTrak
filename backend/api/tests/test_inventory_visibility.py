@@ -18,6 +18,13 @@ class InventoryVisibilityTests(APITestCase):
     def niche_ids(self):
         return {row['id'] for row in self.client.get('/api/columbariums/', {'scope': 'active'}).data}
 
+    def test_office_inventory_preserves_active_niche_response_fields(self):
+        url = '/api/columbariums/'
+        full = self.client.get(url, {'scope': 'active'}).json()
+        compact = self.client.get(url, {'scope': 'active', 'view': 'workspace'}).json()
+        self.assertTrue(full)
+        self.assertEqual(full, [dict(zip(compact['fields'], row)) for row in compact['rows']])
+
     def plot_ids(self):
         return {row['id'] for row in self.client.get('/api/burial-plots/', {'scope': 'active'}).data}
 

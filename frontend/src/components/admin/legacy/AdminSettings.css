@@ -130,3 +130,8 @@
   #panel-settings .admin-settings-row input[type="checkbox"],
   #panel-settings .admin-settings-row input[type="checkbox"]::after { transition: none; }
 }
+
+.office-panel-loading {
+  padding: 20px;
+  color: var(--text-secondary);
+}

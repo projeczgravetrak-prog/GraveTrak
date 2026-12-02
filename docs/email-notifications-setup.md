@@ -73,13 +73,17 @@ The scheduled task launches `pythonw.exe`; its helper starts PowerShell with
 Scheduler launches `powershell.exe -WindowStyle Hidden` directly. Re-run the
 installer above to update an existing task to the windowless launcher.
 
-For a deployed server, configure its own scheduler instead of relying on this PC:
+On Render, set `BREVO_EMAIL_ENABLED=1`, `BREVO_API_KEY` and `BREVO_SENDER_EMAIL`
+under **Environment** for the existing `gravetrak-supabase-api` service and deploy
+the changes. The Gunicorn worker checks the pending queue every 10 seconds while
+the web service is running. A free service pauses when Render spins it down and
+checks for pending messages again after it wakes up. The Mayor's Email Logs
+show which configuration entries need attention. Older blocked records require
+an explicit review before requeuing.
 
-Schedule `python backend/manage.py send_pending_emails` once per minute with your
-hosting scheduler or Windows Task Scheduler. Use the same Python environment,
-database configuration and Brevo environment variables as the backend.
-Each run processes at most 50 pending messages. Application requests only queue
-messages, so a slow or unavailable provider does not block application processing.
+On other hosts, schedule `python backend/manage.py send_pending_emails` once per
+minute. The command processes up to 50 pending messages. Application requests
+queue workflow emails and the worker submits them separately.
 
 For a controlled live test, use a test applicant account whose email you own,
 verify its email in Settings, enable its Email notifications preference, generate a new workflow notification,

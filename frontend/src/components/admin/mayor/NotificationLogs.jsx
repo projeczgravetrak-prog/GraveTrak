@@ -36,6 +36,7 @@ export default function NotificationLogs() {
   };
   const reset = () => { setDraft(emptyFilters); setFilters(emptyFilters); setPage(1); };
   const invalidDates = draft.date_from && draft.date_to && draft.date_from > draft.date_to;
+  const emailIssues = channel === 'email' ? data?.email_configuration_issues : null;
 
   return <section className="notification-logs" aria-labelledby="notification-logs-title">
     <header className="notification-logs-heading">
@@ -53,6 +54,11 @@ export default function NotificationLogs() {
       <div className="notification-log-filter-actions"><button className="btn btn-primary" disabled={loading || !!invalidDates}>Apply filters</button><button type="button" className="btn btn-ghost" onClick={reset}>Clear</button></div>
       {invalidDates && <p className="notification-log-filter-error" role="alert">From date must not be later than To date.</p>}
     </form>
+    {!!emailIssues?.length && <p className="notification-log-state" role="status">
+      Brevo needs these settings on the backend before it can queue new emails <strong>{emailIssues.join(', ')}</strong>.
+    </p>}
+    {emailIssues?.length === 0 && data?.results.some(record => record.status === 'provider_not_configured') &&
+      <p className="notification-log-note">Brevo settings are now present. Older blocked emails keep their recorded status until reviewed for requeue.</p>}
     <p className="notification-log-note">“Accepted by provider” means the provider accepted the message; delivery is not yet confirmed. Dates are shown in Philippine time. This list includes queued and unsent records.</p>
     {loading ? <div className="notification-log-state" role="status">Loading {channel} logs…</div> : error ? <div className="notification-log-state" role="alert"><p>{error}</p><button type="button" className="btn btn-primary" onClick={() => setRefresh(value => value + 1)}>Try again</button></div> : !data?.results.length ? <div className="notification-log-state"><h2>No {channel} logs found</h2><p>There are no recorded notifications matching these filters.</p></div> : <>
       <div className="notification-log-results" key={`${channel}-${data.page}-${refresh}`}>

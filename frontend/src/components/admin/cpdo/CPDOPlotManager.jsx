@@ -1,6 +1,6 @@
 import NicheStackLayoutEditor from './NicheStackLayoutEditor.jsx';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { fetchBurialPlots, fetchCemeterySections, fetchColumbariums, managePlotMaintenance } from '../../../api.js';
+import { fetchBurialPlots, fetchCemeterySections, fetchOfficeColumbariums, managePlotMaintenance } from '../../../api.js';
 import { activeInventoryForZones, buildInventory, filterInventory, inventorySections, inventoryTotals, inventoryUnit } from '../../../utils/shared/inventory/cpdoInventory.js';
 import './CPDOPlotManager.css';
 import { inventoryStatusLabel } from '../../../utils/shared/inventory/inventoryStatus.js';
@@ -31,7 +31,7 @@ export default function CPDOPlotManager({ target, sectionsByCemetery, onClose, o
     const version = ++loadVersion.current;
     setLoading(true); setError(''); setNotice('');
     try {
-      const [plots, niches, zones] = await Promise.all([fetchBurialPlots(), fetchColumbariums(), fetchCemeterySections()]);
+      const [plots, niches, zones] = await Promise.all([fetchBurialPlots(), fetchOfficeColumbariums(), fetchCemeterySections()]);
       if (version !== loadVersion.current) return;
       if (!Array.isArray(plots) || !Array.isArray(niches) || !Array.isArray(zones?.features)) throw new Error('Unable to read the inventory response.');
       const next = buildInventory(plots, niches);

@@ -1,6 +1,6 @@
 from django.core.management.base import BaseCommand
 from django.db.models import Count
-from api.shared.email_notifications import EmailService, email_available
+from api.shared.email_notifications import EmailService, email_available, pending_email_ids
 from api.models import EmailOutbox
 
 
@@ -11,7 +11,7 @@ class Command(BaseCommand):
         if not email_available():
             self.stdout.write('Email is disabled or incomplete. No emails submitted.')
             return
-        ids = list(EmailOutbox.objects.filter(status='pending').order_by('pk').values_list('pk', flat=True)[:50])
+        ids = pending_email_ids()
         for pk in ids:
             EmailService.deliver(pk)
         outcomes = EmailOutbox.objects.filter(pk__in=ids).values('status').annotate(count=Count('pk')).order_by('status')

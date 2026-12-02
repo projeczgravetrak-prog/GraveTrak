@@ -44,7 +44,11 @@ services:
       - key: CSRF_TRUSTED_ORIGINS
         value: https://gravetrak-supabase-site.onrender.com
       - key: BREVO_EMAIL_ENABLED
-        value: "0"
+        sync: false
+      - key: BREVO_API_KEY
+        sync: false
+      - key: BREVO_SENDER_EMAIL
+        sync: false
       - key: PHILSMS_ENABLED
         value: "0"
       - key: UNISMS_ENABLED

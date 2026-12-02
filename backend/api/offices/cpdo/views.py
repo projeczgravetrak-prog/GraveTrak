@@ -58,7 +58,13 @@ class ColumbariumViewSet(NicheLayoutMixin, NicheOccupantArchiveMixin, ProtectBur
             'maintenance_notes', 'created_at', 'updated_at',
             'burial_record__verification',
         )
-        rows = self.filter_queryset(self.get_queryset()).values(*fields)
+        queryset = self.filter_queryset(self.get_queryset())
+        if request.query_params.get('view') == 'workspace':
+            return Response({
+                'fields': [*fields[:-1], 'burial_verification'],
+                'rows': list(queryset.values_list(*fields)),
+            })
+        rows = queryset.values(*fields)
         return Response([
             {
                 **{field: row[field] for field in fields if field != 'burial_record__verification'},

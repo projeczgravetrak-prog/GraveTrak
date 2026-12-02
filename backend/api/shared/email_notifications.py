@@ -23,9 +23,23 @@ def valid_email(value):
         return ''
 
 
+def email_configuration_issues():
+    issues = []
+    if not settings.BREVO_EMAIL_ENABLED:
+        issues.append('BREVO_EMAIL_ENABLED')
+    if not settings.BREVO_API_KEY.strip():
+        issues.append('BREVO_API_KEY')
+    if not valid_email(settings.BREVO_SENDER_EMAIL):
+        issues.append('BREVO_SENDER_EMAIL')
+    return issues
+
+
 def email_available():
-    return bool(settings.BREVO_EMAIL_ENABLED and settings.BREVO_API_KEY.strip()
-                and valid_email(settings.BREVO_SENDER_EMAIL))
+    return not email_configuration_issues()
+
+
+def pending_email_ids(limit=50):
+    return list(EmailOutbox.objects.filter(status='pending').order_by('pk').values_list('pk', flat=True)[:limit])
 
 
 def provider_http_error(error):

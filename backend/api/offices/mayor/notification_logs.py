@@ -10,6 +10,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from api.models import EmailOutbox, Notification, SmsOutbox
+from api.shared.email_notifications import email_configuration_issues
 from api.shared.permissions import HasGraveTrakRole
 
 
@@ -92,6 +93,7 @@ class NotificationLogsView(APIView):
             })
         response = Response({
             'count': paginator.count, 'page': page.number, 'page_size': paginator.per_page,
+            **({'email_configuration_issues': email_configuration_issues()} if email else {}),
             'total_pages': paginator.num_pages, 'results': records,
             'status_choices': [{'value': code, 'label': label} for code, label in model._meta.get_field('status').choices],
         })

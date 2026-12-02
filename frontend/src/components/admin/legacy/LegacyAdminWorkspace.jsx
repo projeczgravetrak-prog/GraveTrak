@@ -1,10 +1,8 @@
 import PlanningZonesPanel from '../cpdo/PlanningZonesPanel.jsx';
 import CPDOMapControls from '../cpdo/CPDOMapControls.jsx';
-import MayorApplicationArchive from '../mayor/MayorApplicationArchive.jsx';
 import useMayorRecordArchive from '../../../hooks/useMayorRecordArchive.js';
 import { closedTransfer, visibleOfficeRecords } from '../../../utils/cmo/mayorArchive.js';
 import { toTitleCase } from '../../../utils/shared/titleCase.js';
-import NicheRecords from '../shared/NicheRecords.jsx';
 import { getAuthToken } from '../../../utils/shared/authSession.js';
 import NicheOccupantArchive from '../shared/NicheOccupantArchive.jsx';
 import useNicheOccupantArchive from '../../../hooks/useNicheOccupantArchive.js';
@@ -34,14 +32,10 @@ import { officePathwayFeatures, renderCemeteryPathways } from '../../../utils/sh
 import './StaffMapControls.css';
 import MapLoadingOverlay from '../cemetery/MapLoadingOverlay.jsx';
 import { isReportReady } from '../../../utils/shared/reports/reportReadiness.js';
-import CemeteryReports from '../cemetery/CemeteryReports.jsx';
 import { fetchNotificationRecipient } from '../../../api.js';
-import ReportSubmissions from '../cemetery/ReportSubmissions.jsx';
-import ReportApplications from '../cemetery/ReportApplications.jsx';
 import { downloadReportWorkbook } from '../../../utils/shared/reports/reportWorkbook.js';
 import { burialCapacity } from '../../../utils/shared/inventory/burialCapacity.js';
 import StaffDashboard from '../cemetery/StaffDashboard.jsx';
-import BurialRecords from '../cemetery/BurialRecords.jsx';
 import CPDOAnalytics from '../cpdo/CPDOAnalytics.jsx';
 import '../mayor/MayorDashboard.css';
 import MayorTrends from '../mayor/MayorTrends.jsx';
@@ -50,7 +44,6 @@ import MayorSummaryCards from '../mayor/MayorSummaryCards.jsx';
 import MayorNotifications from '../mayor/MayorNotifications.jsx';
 import { analyticsCemetery, mayorMonthlyReport } from '../../../utils/shared/analytics/mayorAnalytics.js';
 import '../mayor/UserManagement.css';
-import NotificationLogs from '../mayor/NotificationLogs.jsx';
 import MayorSidebar from '../mayor/MayorSidebar.jsx';
 import SectionLayoutPreview from '../cpdo/SectionLayoutPreview.jsx';
 import '../cpdo/SectionModal.css';
@@ -60,7 +53,6 @@ import { findSectionGeometryConflict, sectionOverlapMessage } from '../../../uti
 import { sectionMeasurements, sectionMeasurementSummary } from '../../../utils/cpdo/sectionMeasurements.js';
 import { findPlanningMapTarget } from '../../../utils/cpdo/planningMapInteraction.js';
 import CPDOPlotManager from '../cpdo/CPDOPlotManager.jsx';
-import CPDOPlotRecords from '../cpdo/CPDOPlotRecords.jsx';
 import { activeInventoryForZones, buildInventory, buildStackInventory, compareInventorySections, inventorySectionTotals, inventoryTotals } from '../../../utils/shared/inventory/cpdoInventory.js';
 import ApartmentNicheWall, { memorialLabel } from '../cemetery/ApartmentNicheWall.jsx';
 import NicheSearch from '../cemetery/NicheSearch.jsx';
@@ -71,7 +63,7 @@ import { buildUserPatch } from '../../../utils/shared/userManagement.js';
 import './AdminSettings.css';
 import './AdminApplications.css';
 import './PlanningMap.css';
-import { useCallback, useDeferredValue, useEffect, useRef, useState, useMemo } from 'react';
+import { lazy, Suspense, useCallback, useDeferredValue, useEffect, useRef, useState, useMemo } from 'react';
 import L from 'leaflet';
 import 'leaflet-draw'; // Import Leaflet.draw JS
 import 'leaflet-draw/dist/leaflet.draw.css'; // Import Leaflet.draw CSS
@@ -100,7 +92,7 @@ import {
   createUser,
   getProfile,
   updateUser,
-  fetchColumbariums,
+  fetchOfficeColumbariums,
   saveNicheOccupants,
   archiveNicheOccupants,
   restoreNicheOccupants,
@@ -123,14 +115,31 @@ import {
 import useCitizenRequests from '../../../hooks/useCitizenRequests.js';
 import { requestMessages } from '../../../utils/shared/citizenRequests.js';
 import CustomDatePicker from '../../CustomDatePicker.jsx';
-import DocumentCompletenessReview from '../mayor/DocumentCompletenessReview.jsx';
 import ScheduleInterviewModal from '../mayor/ScheduleInterviewModal.jsx';
 import ApplicationsWorkspace, { ApplicationCard, ApplicationAppointment, ApplicationEmptyState, ApplicationTransferCard, ApplicationSelectionBar, ApplicationIcon } from '../mayor/ApplicationsWorkspace.jsx';
 import UserSettings from '../../UserSettings.jsx';
 import EmailVerificationPanel from '../../EmailVerificationPanel.jsx';
-import OfficeAuditLogs from '../shared/OfficeAuditLogs.jsx';
 import rawAnotherMapData from '../../../../anothermap.json';
 import { buildSavedSectionPlotFeatures, getSavedSectionStatusColor, legacyTwoSidedCorners, useFirstToFourthGridEdges } from '../../../utils/shared/maps/savedSectionLayout.js';
+
+function lazyOfficePanel(load) {
+  const Panel = lazy(load);
+  return function OfficePanel(props) {
+    return <Suspense fallback={<p className="office-panel-loading" role="status">Loading?</p>}><Panel {...props} /></Suspense>;
+  };
+}
+
+const MayorApplicationArchive = lazyOfficePanel(() => import('../mayor/MayorApplicationArchive.jsx'));
+const NicheRecords = lazyOfficePanel(() => import('../shared/NicheRecords.jsx'));
+const CemeteryReports = lazyOfficePanel(() => import('../cemetery/CemeteryReports.jsx'));
+const ReportSubmissions = lazyOfficePanel(() => import('../cemetery/ReportSubmissions.jsx'));
+const ReportApplications = lazyOfficePanel(() => import('../cemetery/ReportApplications.jsx'));
+const BurialRecords = lazyOfficePanel(() => import('../cemetery/BurialRecords.jsx'));
+const NotificationLogs = lazyOfficePanel(() => import('../mayor/NotificationLogs.jsx'));
+const CPDOPlotRecords = lazyOfficePanel(() => import('../cpdo/CPDOPlotRecords.jsx'));
+const loadDocumentReview = () => import('../mayor/DocumentCompletenessReview.jsx');
+const DocumentCompletenessReview = lazyOfficePanel(loadDocumentReview);
+const OfficeAuditLogs = lazyOfficePanel(() => import('../shared/OfficeAuditLogs.jsx'));
 
 const ANOTHER_CEMETERY_CENTER = [13.931237218126718, 121.62076352291137];
 const FAST_PROCESSING_TARGET_MS = 15 * 60 * 1000;
@@ -1912,7 +1921,7 @@ const paginatedUsers = filteredUsers.slice((userPage - 1) * USER_PAGE_SIZE, user
 
 
         if (isNicheInventoryChange(e)) {
-          fetchColumbariums().then(rows => {
+          fetchOfficeColumbariums().then(rows => {
             if (Array.isArray(rows)) setColumbariumSlots(processSlots(rows));
           }).catch(error => console.warn('Niche inventory refresh failed:', error.message));
 
@@ -2051,7 +2060,7 @@ const paginatedUsers = filteredUsers.slice((userPage - 1) * USER_PAGE_SIZE, user
         });
     }
 
-    fetchColumbariums()
+    fetchOfficeColumbariums()
       .then(data => {
         // A successful API response, including an empty array, is authoritative.
         // Falling back to a browser cache here made deleted CPDO trial sections
@@ -3819,7 +3828,7 @@ const paginatedUsers = filteredUsers.slice((userPage - 1) * USER_PAGE_SIZE, user
         fetchCemeterySections(),
         fetchBurialPlots(),
         fetchBurialPlotSummary(),
-        fetchColumbariums(),
+        fetchOfficeColumbariums(),
       ]);
       // Commit the mutually dependent section geometry/orientation and plot
       // coordinates together, preventing an intermediate invalid map frame.
@@ -3973,7 +3982,7 @@ const paginatedUsers = filteredUsers.slice((userPage - 1) * USER_PAGE_SIZE, user
 
   const refreshNicheRecords = async () => {
     try {
-      const rows = await fetchColumbariums();
+      const rows = await fetchOfficeColumbariums();
       if (!Array.isArray(rows)) throw new Error('Unexpected niche inventory response.');
       setColumbariumSlots(processSlots(rows));
       setInventoryLoadReady(current => ({ ...current, niches: true }));
@@ -3987,7 +3996,7 @@ const paginatedUsers = filteredUsers.slice((userPage - 1) * USER_PAGE_SIZE, user
 
   const refreshActiveInventory = async () => {
     const [sections, plots, niches, summary] = await Promise.all([
-      fetchCemeterySections(), fetchBurialPlots(), fetchColumbariums(), fetchBurialPlotSummary(),
+      fetchCemeterySections(), fetchBurialPlots(), fetchOfficeColumbariums(), fetchBurialPlotSummary(),
     ]);
     setCemeterySections(sections.features || []);
     setGroundPlots(plots);
@@ -4404,7 +4413,7 @@ const paginatedUsers = filteredUsers.slice((userPage - 1) * USER_PAGE_SIZE, user
     const availablePlots = graveData.filter(g => g.status === 'available' && (g.cemeteryMap === cemeteryMap || (cemeteryMap === 'old' && !g.cemeteryMap)));
     let freshSlots;
     try {
-      freshSlots = processSlots(await fetchColumbariums());
+      freshSlots = processSlots(await fetchOfficeColumbariums());
       setColumbariumSlots(freshSlots);
     } catch (error) {
       showToast(`Unable to check current slot availability: ${error.message}`, 'error');
@@ -4435,7 +4444,7 @@ const paginatedUsers = filteredUsers.slice((userPage - 1) * USER_PAGE_SIZE, user
     const token = getAuthToken();
     try {
       if (type === 'columbarium') {
-        const freshSlots = processSlots(await fetchColumbariums());
+        const freshSlots = processSlots(await fetchOfficeColumbariums());
         setColumbariumSlots(freshSlots);
         const next = availableNichesInAssignmentOrder(freshSlots, assignConfirmData.cemeteryMap)[0];
         if (!next || String(next.id) !== String(slotToAssign.id)) {
@@ -4489,7 +4498,10 @@ const paginatedUsers = filteredUsers.slice((userPage - 1) * USER_PAGE_SIZE, user
     openingDocumentsRequest.current = { id: app.id, controller };
     setOpeningDocumentsId(app.id);
     try {
-      const fullApp = await fetchBurialApplication(app.id, { signal: controller.signal });
+      const [fullApp] = await Promise.all([
+        fetchBurialApplication(app.id, { signal: controller.signal }),
+        loadDocumentReview(),
+      ]);
       if (controller.signal.aborted) return false;
       setSelectedAppForDocs(fullApp);
       setRejectReason('');
@@ -6220,7 +6232,7 @@ Date: ${new Date().toLocaleString()}`;
         <div className="main" id="main-panels">
           {(isStaffRole || isMayorRole) && selectedPanel === 'panel-burial-records' && <div className="panel active"><div className="scroll-panel"><BurialRecords readOnly={!isStaffRole} onChanged={() => {
             if (isMayorRole) loadApps();
-            fetchColumbariums().then(rows => setColumbariumSlots(processSlots(rows))).catch(error => showToast(error.message, 'error'));
+            fetchOfficeColumbariums().then(rows => setColumbariumSlots(processSlots(rows))).catch(error => showToast(error.message, 'error'));
             fetchBurialPlots().then(setGroundPlots).catch(error => showToast(error.message, 'error'));
             fetchGraves().then(setGraveData).catch(error => showToast(error.message, 'error'));
           }} /></div></div>}
@@ -6886,7 +6898,7 @@ Date: ${new Date().toLocaleString()}`;
           {maintenanceTarget && <MaintenanceForm target={maintenanceTarget} onClose={() => setMaintenanceTarget(null)} onSaved={async report => { setMaintenanceTarget(null); await maintenance.refresh(); setMaintenanceDetailId(report.id); }} />}
           {maintenanceDetail && <MaintenanceDetail key={maintenanceDetail.id} report={maintenanceDetail} role={appRole} onClose={() => setMaintenanceDetailId(null)} onChanged={async () => {
             await maintenance.refresh();
-            try { setColumbariumSlots(processSlots(await fetchColumbariums())); } catch (error) { showToast(error.message, 'error'); }
+            try { setColumbariumSlots(processSlots(await fetchOfficeColumbariums())); } catch (error) { showToast(error.message, 'error'); }
             setPlanningReloadToken(value => value + 1);
           }} />}
           {isMayorRole && selectedPanel === 'panel-notification-logs' && <div className="panel active" id="panel-notification-logs"><div className="scroll-panel"><NotificationLogs /></div></div>}
