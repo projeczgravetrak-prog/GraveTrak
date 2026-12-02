@@ -2,15 +2,26 @@
 from django.db import transaction
 from django.db.models import Q
 from django.utils import timezone
-from rest_framework import status
+from rest_framework import serializers, status
 from rest_framework.decorators import action
 from rest_framework.response import Response
 from api.models import BurialApplication, BurialDocument, BurialPlot, InterviewSchedule
+from api.citizen.serializers import application_submission_key
 from api.offices.mayor.serializers import BurialDocumentUploadSerializer
 from api.shared.workflow import ApplicationWorkflowEngine, NotificationEngine
 from api.shared.roles import is_mayor
 
 class CitizenApplicationActions:
+    @action(detail=False, methods=['get'], url_path='submission-status')
+    def submission_status(self, request):
+        key = serializers.UUIDField().run_validation(request.query_params.get('key'))
+        receipt = BurialApplication.objects.filter(
+            submitted_by=request.user, submission_key=application_submission_key(request.user, key),
+        ).values('application_id').first()
+        if receipt is None:
+            return Response(status=status.HTTP_404_NOT_FOUND)
+        return Response(receipt)
+
     @action(detail=True, methods=['post'], url_path='upload-documents')
     @transaction.atomic
     def upload_documents(self, request, pk=None):

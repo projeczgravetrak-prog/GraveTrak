@@ -203,6 +203,18 @@ class CemeteryPathwaySerializer(serializers.ModelSerializer):
         return {'type': data['type'], 'id': data['id'], 'properties': data['properties'], 'geometry': data['geometry']}
 
 
+BURIAL_PLOT_LIST_FIELDS = (
+    'plot_id', 'legacy_plot_id', 'cemetery', 'section_record', 'section', 'plot_number', 'status',
+    'location_description', 'latitude', 'longitude', 'maintenance_previous_status', 'maintenance_notes',
+    'updated_at', 'cemetery__code', 'cemetery__name', 'section_record__name', 'burial_record__verification',
+)
+BURIAL_PLOT_OCCUPANT_FIELDS = (
+    'occupied_by_application', 'occupied_by_application__deceased_name',
+    'occupied_by_application__deceased_date_of_birth', 'occupied_by_application__deceased_date_of_death',
+    'occupied_by_application__burial_date',
+)
+
+
 class BurialPlotSerializer(OccupancySerializerMixin, serializers.ModelSerializer):
     burial_verification = serializers.CharField(source='burial_record.verification', read_only=True, default=None)
     occupant = serializers.SerializerMethodField()

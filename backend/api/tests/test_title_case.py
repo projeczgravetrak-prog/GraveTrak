@@ -1,6 +1,7 @@
 import importlib.util
 import json
 from unittest.mock import patch
+from uuid import uuid4
 from pathlib import Path
 
 from django.contrib.auth import get_user_model
@@ -118,6 +119,25 @@ class TitleCaseAPITests(APITestCase):
             self.assertEqual(document.file_size, len(b'%PDF test'))
             with document.document_file.open('rb') as stored:
                 self.assertEqual(stored.read(), b'%PDF test')
+
+    def test_retry_reuses_saved_application_and_receipt_is_owner_scoped(self):
+        key = str(uuid4())
+        url = '/api/burial-applications/'
+        status_url = url + 'submission-status/'
+        self.client.force_authenticate(self.citizen)
+        self.assertEqual(self.client.get(status_url, {'key': key}).status_code, 404)
+        first = self.client.post(url, {**self.application_payload(), 'submission_key': key}, format='multipart')
+        self.assertEqual(first.status_code, 201, first.data)
+        with patch('api.citizen.serializers.save_application_documents') as upload:
+            retry = self.client.post(url, {**self.application_payload(), 'submission_key': key}, format='multipart')
+            upload.assert_not_called()
+        self.assertEqual(retry.status_code, 201, retry.data)
+        reference = first.data['application_id']
+        self.assertEqual(retry.data['application_id'], reference)
+        self.assertEqual(BurialApplication.objects.filter(submitted_by=self.citizen).count(), 1)
+        self.assertEqual(self.client.get(status_url, {'key': key}).data, {'application_id': reference})
+        self.client.force_authenticate(self.mayor)
+        self.assertEqual(self.client.get(status_url, {'key': key}).status_code, 404)
 
     def test_application_rolls_back_and_removes_staged_files_when_save_fails(self):
         from api.models import BurialDocument

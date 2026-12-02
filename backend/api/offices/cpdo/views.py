@@ -8,13 +8,17 @@ from rest_framework import authentication, permissions, status, viewsets
 from rest_framework.decorators import action
 from rest_framework.response import Response
 from api.models import ColumbariumSlot, Cemetery, CemeterySection, RetiredCemeterySection, CemeteryPathway, BurialPlot
-from api.offices.cpdo.serializers import ColumbariumSlotSerializer, CemeterySerializer, CemeterySectionSerializer, CemeteryPathwaySerializer, BurialPlotSerializer, BurialPlotDetailSerializer
+from api.offices.cpdo.serializers import (
+    BURIAL_PLOT_LIST_FIELDS, BURIAL_PLOT_OCCUPANT_FIELDS, BurialPlotDetailSerializer,
+    BurialPlotSerializer, CemeteryPathwaySerializer, CemeterySectionSerializer,
+    CemeterySerializer, ColumbariumSlotSerializer,
+)
 from api.offices.cpdo.gis_validation import point_in_polygon
 from api.offices.cpdo.niche_occupant_archive import NicheOccupantArchiveMixin
 from api.offices.cemetery.plot_maintenance import PlotMaintenanceMixin
 from api.offices.cemetery.burial_records import ProtectBurialRecordMixin
 from api.shared.inventory_visibility import active_niches, active_plots
-from api.shared.permissions import IsCPDOOrSuperAdmin, CanManagePlots
+from api.shared.permissions import IsCPDOOrSuperAdmin, CanManagePlots, has_capability
 
 
 class ColumbariumViewSet(NicheLayoutMixin, NicheOccupantArchiveMixin, ProtectBurialRecordMixin, PlotMaintenanceMixin, viewsets.ModelViewSet):
@@ -396,7 +400,17 @@ class BurialPlotViewSet(ProtectBurialRecordMixin, PlotMaintenanceMixin, viewsets
         return [permissions.AllowAny()]
 
     def get_queryset(self):
-        queryset = super().get_queryset().select_related('cemetery', 'section_record', 'occupied_by_application', 'burial_record')
+        queryset = super().get_queryset()
+        if self.action == 'list':
+            user = self.request.user
+            queryset = queryset.select_related('cemetery', 'section_record', 'burial_record')
+            fields = BURIAL_PLOT_LIST_FIELDS
+            if has_capability(user, 'manage_burial_records') or has_capability(user, 'manage_users'):
+                queryset = queryset.select_related('occupied_by_application')
+                fields += BURIAL_PLOT_OCCUPANT_FIELDS
+            queryset = queryset.only(*fields).order_by('section', 'plot_number', 'id')
+        elif self.action not in ('summary', 'capacity'):
+            queryset = queryset.select_related('cemetery', 'section_record', 'occupied_by_application', 'burial_record')
         if self.request.query_params.get('scope') == 'active':
             queryset = active_plots(queryset)
         status_filter = self.request.query_params.get('status')
@@ -432,6 +446,16 @@ class BurialPlotViewSet(ProtectBurialRecordMixin, PlotMaintenanceMixin, viewsets
             'by_status': by_status,
             'sections': list(section_rows),
         })
+
+    @action(detail=False, methods=['get'])
+    def capacity(self, request):
+        groups = self.filter_queryset(self.get_queryset()).order_by().values(
+            'cemetery__code', 'status', 'burial_record__verification',
+        ).annotate(count=Count('pk'))
+        return Response({'capacity': [{
+            'cemetery_code': row['cemetery__code'], 'status': row['status'],
+            'burial_verification': row['burial_record__verification'], 'count': row['count'],
+        } for row in groups]})
 
     @action(detail=False, methods=['post'], url_path='generate-layout')
     def generate_layout(self, request):

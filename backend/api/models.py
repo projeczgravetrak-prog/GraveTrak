@@ -402,6 +402,7 @@ class BurialApplication(models.Model):
 
     id = models.AutoField(primary_key=True)
     application_id = models.CharField(max_length=50, unique=True, db_index=True)
+    submission_key = models.UUIDField(null=True, blank=True, unique=True, editable=False)
     deceased_name = models.CharField(max_length=255)
     deceased_age = models.IntegerField(null=True, blank=True)
     deceased_date_of_birth = models.DateField(null=True, blank=True)

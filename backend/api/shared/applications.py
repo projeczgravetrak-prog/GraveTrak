@@ -1,16 +1,21 @@
 """shared / applications implementation."""
 from rest_framework import authentication, permissions, parsers, viewsets
-from django.db.models import Prefetch
-from api.models import BurialApplication, BurialDocument, StatusAuditLog
+from rest_framework.exceptions import PermissionDenied
+from rest_framework.response import Response
+from django.db.models import Count, Max, Prefetch
+from rest_framework.decorators import action
+from api.models import BurialApplication, BurialDocument, InterviewSchedule, StatusAuditLog
 from api.citizen.serializers import BurialApplicationCreateSerializer
-from api.offices.mayor.serializers import BurialApplicationMayorSerializer
+from api.offices.cpdo.serializers import BURIAL_PLOT_LIST_FIELDS, BURIAL_PLOT_OCCUPANT_FIELDS
+from api.offices.mayor.serializers import BurialApplicationMayorSerializer, InterviewScheduleSerializer
 from api.shared.application_serializers import BurialApplicationListSerializer, BurialApplicationDetailSerializer, BurialApplicationWorkspaceSerializer
-from api.shared.permissions import CanManageApplications
+from api.shared.permissions import CanManageApplications, has_capability
 from api.shared.office_audit import private_response
 from api.shared.roles import get_user_role
 from api.shared.roles import is_mayor
 from api.shared.roles import is_planning
 from api.offices.mayor.views import MayorApplicationActions
+from api.offices.mayor.application_queue import get_application_queue
 from api.offices.cemetery.views import CemeteryApplicationActions
 from api.citizen.views import CitizenApplicationActions
 
@@ -47,15 +52,47 @@ class BurialApplicationViewSet(MayorApplicationActions, CemeteryApplicationActio
             return BurialApplicationDetailSerializer
         return BurialApplicationMayorSerializer
 
+    @action(detail=False, methods=['get'], url_path='workspace-revision')
+    def workspace_revision(self, request):
+        if not is_mayor(request.user):
+            raise PermissionDenied('This application workspace is reserved for the Mayor?s Office.')
+        return Response({
+            'applications': BurialApplication.objects.aggregate(count=Count('pk'), updated=Max('updated_at')),
+            'appointments': InterviewSchedule.objects.aggregate(count=Count('pk'), updated=Max('updated_at')),
+            'last_status_event': StatusAuditLog.objects.aggregate(last=Max('pk'))['last'],
+        })
+
+    def list(self, request, *args, **kwargs):
+        if request.query_params.get('view') != 'queue':
+            return super().list(request, *args, **kwargs)
+        if not is_mayor(request.user):
+            raise PermissionDenied('This application queue is reserved for the Mayor?s Office.')
+        page, metadata = get_application_queue(self.filter_queryset(self.get_queryset()), request.query_params)
+        return Response({**metadata, 'results': self.get_serializer(page.object_list, many=True).data})
+
     def is_workspace_list(self):
-        return (self.action == 'list'
-                and self.request.query_params.get('view') == 'workspace'
-                and get_user_role(self.request.user) in ('mayor', 'planning', 'staff'))
+        if self.action != 'list':
+            return False
+        role = get_user_role(self.request.user)
+        view = self.request.query_params.get('view')
+        return (view == 'workspace' and role in ('mayor', 'planning', 'staff')) or (view == 'queue' and role == 'mayor')
 
     def get_queryset(self):
         queryset = super().get_queryset()
         user = self.request.user
-        if self.action in ('list', 'retrieve'):
+        if self.is_workspace_list():
+            fields = [field for field in BurialApplicationWorkspaceSerializer.Meta.fields
+                      if field not in {'status_display', 'assigned_plot_info', 'interview_info', 'can_cancel'}]
+            plot_fields = BURIAL_PLOT_LIST_FIELDS
+            relations = ['interview_schedule', 'assigned_plot__cemetery', 'assigned_plot__section_record',
+                         'assigned_plot__burial_record']
+            if has_capability(user, 'manage_burial_records') or has_capability(user, 'manage_users'):
+                relations.append('assigned_plot__occupied_by_application')
+                plot_fields += BURIAL_PLOT_OCCUPANT_FIELDS
+            fields.extend('assigned_plot__' + field for field in plot_fields)
+            fields.extend('interview_schedule__' + field for field in InterviewScheduleSerializer.Meta.fields)
+            queryset = queryset.select_related(*relations).only(*fields)
+        elif self.action in ('list', 'retrieve'):
             queryset = queryset.select_related(
                 'interview_schedule__created_by',
                 'assigned_plot',

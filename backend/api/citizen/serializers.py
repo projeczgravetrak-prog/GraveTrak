@@ -4,10 +4,11 @@ import logging
 from concurrent.futures import ThreadPoolExecutor, wait
 from pathlib import PurePath
 from threading import local
+from uuid import NAMESPACE_URL, uuid5
 
 from django.conf import settings
 from django.core.files.storage import storages
-from django.db import transaction
+from django.db import DatabaseError, IntegrityError, transaction
 from django.utils import timezone
 from rest_framework import serializers
 from api.shared.title_case_serializers import TitleCaseModelSerializer
@@ -49,12 +50,19 @@ def save_application_documents(uploads, field):
         future.result()
 
 
+def application_submission_key(user, key):
+    return uuid5(NAMESPACE_URL, f'gravetrak:application-submission:{user.pk}:{key}')
+
+
 class BurialApplicationCreateSerializer(TitleCaseModelSerializer):
+    submission_key = serializers.UUIDField(write_only=True, required=False)
     family_members = serializers.CharField(write_only=True, required=False, default='[]')
 
     class Meta:
         model = BurialApplication
         fields = [
+            'application_id',
+            'submission_key',
             'deceased_name',
             'deceased_date_of_birth',
             'place_of_birth',
@@ -77,6 +85,7 @@ class BurialApplicationCreateSerializer(TitleCaseModelSerializer):
             'family_members',
         ]
 
+        read_only_fields = ('application_id',)
         extra_kwargs = {
             'deceased_date_of_birth': {'required': True, 'allow_null': False},
             'place_of_birth': {'required': True, 'allow_null': False, 'allow_blank': False},
@@ -109,6 +118,8 @@ class BurialApplicationCreateSerializer(TitleCaseModelSerializer):
         data['family_members'] = member_serializer.validated_data
 
         request = self.context.get('request')
+        if data.get('submission_key') and not request.user.is_authenticated:
+            raise serializers.ValidationError({'submission_key': 'Sign in before submitting with a retry key.'})
         missing = [field for field in APPLICATION_DOCUMENT_TYPES if field not in request.FILES]
         if missing:
             raise serializers.ValidationError({'documents': f'Missing required documents: {", ".join(missing)}'})
@@ -132,6 +143,14 @@ class BurialApplicationCreateSerializer(TitleCaseModelSerializer):
         family_members = validated_data.pop('family_members', [])
         if request and request.user.is_authenticated:
             validated_data['submitted_by'] = request.user
+
+        client_key = validated_data.pop('submission_key', None)
+        if client_key:
+            key = application_submission_key(request.user, client_key)
+            duplicate = BurialApplication.objects.filter(submitted_by=request.user, submission_key=key).first()
+            if duplicate:
+                return duplicate
+            validated_data['submission_key'] = key
 
         from api.shared.workflow import NotificationEngine
 
@@ -159,12 +178,30 @@ class BurialApplicationCreateSerializer(TitleCaseModelSerializer):
                 ])
                 BurialDocument.objects.bulk_create([document for document, _ in uploads])
                 NotificationEngine.send_status_notification(application, application.status)
-        except Exception:
+        except Exception as failure:
+            if application.pk is not None and isinstance(failure, DatabaseError):
+                # A lost commit acknowledgement can leave the application
+                # saved. Keep its files until we know whether it committed.
+                try:
+                    saved = BurialApplication.objects.filter(
+                        pk=application.pk, application_id=application.application_id,
+                    ).first()
+                except DatabaseError:
+                    logger.warning('Submission outcome could not be verified. Staged files were retained.')
+                    raise failure
+                if saved:
+                    return saved
             for document, _ in uploads:
                 try:
                     document_field.storage.delete(document.document_file.name)
                 except Exception:
                     logger.warning('Could not clean up a staged burial document after submission failed.')
+            if client_key and isinstance(failure, IntegrityError):
+                duplicate = BurialApplication.objects.filter(
+                    submitted_by=request.user, submission_key=application.submission_key,
+                ).first()
+                if duplicate:
+                    return duplicate
             raise
 
         return application

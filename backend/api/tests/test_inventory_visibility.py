@@ -1,4 +1,8 @@
+from collections import Counter
+
 from django.contrib.auth import get_user_model
+from django.db import connection
+from django.test.utils import CaptureQueriesContext
 from rest_framework.test import APITestCase
 
 from api.models import BurialPlot, Cemetery, CemeterySection, ColumbariumSlot, RetiredCemeterySection, UserProfile
@@ -28,6 +32,23 @@ class InventoryVisibilityTests(APITestCase):
             key = group_key(row)
             expected[key] = expected.get(key, 0) + 1
         self.assertEqual({group_key(row): row['count'] for row in groups}, expected)
+
+    def test_plot_capacity_matches_list_and_excludes_inactive_plots(self):
+        url = '/api/burial-plots/'
+        retired = CemeterySection.objects.create(
+            cemetery=self.cemetery, name='Retired example', zone_code='INACTIVE', is_active=False,
+        )
+        BurialPlot.objects.create(cemetery=self.cemetery, section_record=retired, section='Retired',
+                                  plot_id='VIS-INACTIVE-1', plot_number=1)
+        with CaptureQueriesContext(connection) as queries:
+            rows = self.client.get(url, {'scope': 'active'}).json()
+        groups = self.client.get(url + 'capacity/', {'scope': 'active'}).json()['capacity']
+        key = lambda row: (row['cemetery_code'], row['status'], row['burial_verification'])
+        self.assertEqual({key(row): row['count'] for row in groups}, Counter(map(key, rows)))
+        sql = ' '.join(query['sql'] for query in queries)
+        self.assertNotIn('boundary_geometry', sql)
+        self.assertNotIn('"api_cemeterysection"."geometry"', sql)
+        self.assertTrue(all(row['occupant'] is None for row in rows))
 
     def test_office_inventory_preserves_active_niche_response_fields(self):
         url = '/api/columbariums/'
