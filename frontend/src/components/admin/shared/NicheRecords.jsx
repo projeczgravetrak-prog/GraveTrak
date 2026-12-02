@@ -1,4 +1,4 @@
-import { useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useDeferredValue, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { memorialLabel } from '../cemetery/ApartmentNicheWall.jsx';
 import { compareInventorySections } from '../../../utils/shared/inventory/cpdoInventory.js';
 import { ASSIGNED_STATUS_LABEL, inventoryStatusLabel as statusLabel } from '../../../utils/shared/inventory/inventoryStatus.js';
@@ -31,7 +31,8 @@ export default function NicheRecords({ slots, cemetery, onCemeteryChange, onView
   const sections = useMemo(() => [...new Set(inventory.map(slot => slot.section))].sort(compareInventorySections), [inventory]);
   const floors = useMemo(() => [...new Set(inventory.filter(slot => !view.section || slot.section === view.section).map(slot => Number(slot.floor)))].filter(value => value > 0 && Number.isFinite(value)).sort((a, b) => a - b), [inventory, view.section]);
   const statuses = useMemo(() => [...new Set([...NICHE_RECORD_STATUSES, ...inventory.map(slot => slot.status).filter(Boolean)])], [inventory]);
-  const rows = useMemo(() => selectNicheRecords(inventory, { ...view, cemetery }, sortName), [inventory, cemetery, view.query, view.section, view.floor, view.status, view.sort]);
+  const query = useDeferredValue(view.query);
+  const rows = useMemo(() => selectNicheRecords(inventory, { ...view, query, cemetery }, sortName), [inventory, cemetery, query, view.section, view.floor, view.status, view.sort]);
   const pages = Math.max(1, Math.ceil(rows.length / NICHE_RECORDS_PAGE_SIZE));
   const page = Math.min(view.page, pages), start = (page - 1) * NICHE_RECORDS_PAGE_SIZE;
   const currentRows = rows.slice(start, start + NICHE_RECORDS_PAGE_SIZE);

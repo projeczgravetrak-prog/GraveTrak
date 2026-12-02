@@ -1,6 +1,7 @@
 """shared / applications implementation."""
 from rest_framework import authentication, permissions, parsers, viewsets
-from api.models import BurialApplication
+from django.db.models import Prefetch
+from api.models import BurialApplication, BurialDocument, StatusAuditLog
 from api.citizen.serializers import BurialApplicationCreateSerializer
 from api.offices.mayor.serializers import BurialApplicationMayorSerializer
 from api.shared.application_serializers import BurialApplicationListSerializer, BurialApplicationDetailSerializer, BurialApplicationWorkspaceSerializer
@@ -49,11 +50,12 @@ class BurialApplicationViewSet(MayorApplicationActions, CemeteryApplicationActio
     def is_workspace_list(self):
         return (self.action == 'list'
                 and self.request.query_params.get('view') == 'workspace'
-                and is_mayor(self.request.user))
+                and get_user_role(self.request.user) in ('mayor', 'planning', 'staff'))
 
     def get_queryset(self):
         queryset = super().get_queryset()
-        if self.action == 'list':
+        user = self.request.user
+        if self.action in ('list', 'retrieve'):
             queryset = queryset.select_related(
                 'interview_schedule__created_by',
                 'assigned_plot',
@@ -62,11 +64,19 @@ class BurialApplicationViewSet(MayorApplicationActions, CemeteryApplicationActio
                 'assigned_plot__burial_record',
                 'assigned_plot__occupied_by_application',
             )
+        if self.action == 'list':
             if not self.is_workspace_list():
                 queryset = queryset.prefetch_related('documents__verified_by')
+        elif self.action == 'retrieve':
+            documents = BurialDocument.objects.select_related('verified_by')
+            if is_mayor(user):
+                documents = documents.select_related('cause_review__verified_by')
+                queryset = queryset.select_related('reviewed_by', 'assigned_plot__assigned_to').prefetch_related(
+                    Prefetch('status_history', queryset=StatusAuditLog.objects.select_related('changed_by')),
+                )
+            queryset = queryset.prefetch_related(Prefetch('documents', queryset=documents), 'family_members')
         else:
             queryset = queryset.prefetch_related('documents', 'interview_schedule', 'status_history')
-        user = self.request.user
         if not user.is_authenticated:
             return BurialApplication.objects.none()
         if is_mayor(user) or is_planning(user):

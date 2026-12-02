@@ -1,5 +1,7 @@
 import { compareInventorySections } from './cpdoInventory.js';
 
+const compareNames = new Intl.Collator(undefined, { sensitivity: 'base' }).compare;
+
 export const NICHE_RECORDS_PAGE_SIZE = 10;
 export const NICHE_RECORD_STATUSES = ['available', 'occupied', 'reserved', 'maintenance'];
 export const emptyNicheRecordView = () => ({ query: '', section: '', floor: '', status: '', sort: 'location', page: 1, more: false });
@@ -16,14 +18,17 @@ export function nicheRecordCounts(slots, cemetery) {
 
 export function selectNicheRecords(slots, { cemetery, query = '', section = '', floor = '', status = '', sort = 'location' }, nameForSort = slot => slot.name || '') {
   const words = query.trim().toLowerCase().split(/\s+/).filter(Boolean);
-  return slots.filter(slot => {
+  const matches = slots.filter(slot => {
     if (slot.cemeteryMap !== cemetery || section && slot.section !== section
       || floor && Number(slot.floor) !== Number(floor) || status && slot.status !== status) return false;
+    if (!words.length) return true;
     const text = `${slot.id} ${slot.name || ''} ${slot.section} floor ${slot.floor} column ${slot.col} slot ${Number(slot.slot_index || 1) === 2 ? 'B' : 'A'}`.toLowerCase();
     return words.every(word => text.includes(word));
-  }).sort((a, b) => {
-    if (sort !== 'location') {
-      const names = nameForSort(a).localeCompare(nameForSort(b), undefined, { sensitivity: 'base' });
+  });
+  const namesBySlot = sort === 'location' ? null : new Map(matches.map(slot => [slot, nameForSort(slot)]));
+  return matches.sort((a, b) => {
+    if (namesBySlot) {
+      const names = compareNames(namesBySlot.get(a), namesBySlot.get(b));
       if (names) return sort === 'name-desc' ? -names : names;
     }
     return compareInventorySections(a.section, b.section) || Number(a.floor) - Number(b.floor)

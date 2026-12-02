@@ -146,6 +146,13 @@ class BurialRecordSerializer(serializers.ModelSerializer):
                 for e in obj.verification_events.select_related('actor').order_by('-recorded_at')[:30]]
 
 
+class BurialRecordAnalyticsSerializer(BurialRecordSerializer):
+    class Meta(BurialRecordSerializer.Meta):
+        fields = ['id', 'verification', 'actual_burial_date', 'burial_cemetery', 'cemetery',
+                  'deceased_date_of_birth', 'deceased_date_of_death', 'deceased_age', 'deceased_gender']
+        read_only_fields = fields
+
+
 class VerificationInput(serializers.Serializer):
     outcome = serializers.ChoiceField(choices=['buried', 'reserved', 'unknown'], default='buried')
     actual_burial_date = serializers.DateField(required=False, allow_null=True)
@@ -294,6 +301,26 @@ class BurialRecordViewSet(viewsets.ReadOnlyModelViewSet):
     permission_classes = [CanReadBurials]
     serializer_class = BurialRecordSerializer
     queryset = BurialRecord.objects.select_related('application', 'niche', 'grave', 'plot__cemetery', 'verified_by').order_by('-updated_at', '-pk')
+
+    def uses_analytics_view(self):
+        return self.action == 'list' and self.request.query_params.get('view') == 'analytics'
+
+    def get_serializer_class(self):
+        return BurialRecordAnalyticsSerializer if self.uses_analytics_view() else super().get_serializer_class()
+
+    def get_queryset(self):
+        if not self.uses_analytics_view():
+            return super().get_queryset()
+        return BurialRecord.objects.filter(verification='confirmed').select_related(
+            'application', 'niche', 'grave', 'plot__cemetery',
+        ).only(
+            'verification', 'actual_burial_date', 'burial_cemetery', 'deceased_gender',
+            'application__deceased_date_of_birth', 'application__deceased_date_of_death',
+            'application__deceased_age', 'application__deceased_gender',
+            'niche__name', 'niche__cemetery_map', 'niche__section', 'niche__floor', 'niche__col', 'niche__slot_index',
+            'grave__dates', 'grave__location', 'grave__grave_id',
+            'plot__plot_id', 'plot__cemetery__code',
+        ).order_by('-updated_at', '-pk')
 
     def get_permissions(self):
         if self.action in ('confirm', 'verify', 'sex_details'):

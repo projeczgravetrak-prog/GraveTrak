@@ -18,10 +18,20 @@ export default function useMaintenanceRequests(active) {
   useEffect(() => {
     if (!active) return;
     const controller = new AbortController();
+    let pending = false;
+    const poll = async () => {
+      if (pending || document.hidden || controller.signal.aborted) return;
+      pending = true;
+      try { await refresh(controller.signal); } finally { pending = false; }
+    };
     setLoading(true);
-    refresh(controller.signal);
-    const timer = setInterval(() => refresh(controller.signal), 30000);
-    return () => { controller.abort(); clearInterval(timer); };
+    poll();
+    const timer = setInterval(poll, 30000);
+    document.addEventListener('visibilitychange', poll);
+    return () => {
+      controller.abort(); clearInterval(timer);
+      document.removeEventListener('visibilitychange', poll);
+    };
   }, [active, refresh]);
   const markRead = async id => {
     const ids = updates.filter(notice => notice.report_id === id).map(notice => notice.id);

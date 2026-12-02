@@ -1,4 +1,4 @@
-import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useDeferredValue, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { activeInventoryForZones, buildStackInventory, filterInventory, inventoryCsv, inventorySections, inventorySectionTotals } from '../../../utils/shared/inventory/cpdoInventory.js';
 import CountUpNumber from './CountUpNumber.jsx';
 import { inventoryStatusLabel } from '../../../utils/shared/inventory/inventoryStatus.js';
@@ -6,6 +6,7 @@ import './CPDONicheRecords.css';
 import './CPDOPlotRecords.css';
 
 const PAGE_SIZE = 10, SECTION_PAGE_SIZE = 6;
+const compareReferences = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' }).compare;
 const initialView = () => ({ section: 'all', kind: 'stack', status: 'all', search: '', sort: 'location', page: 1, more: false, sectionsOpen: false, sectionPage: 0 });
 const kinds = { stack: 'Stack positions', niche: 'Individual niches' };
 const kindKeys = Object.keys(kinds);
@@ -29,10 +30,11 @@ export default function CPDOPlotRecords({ active, inventoryRows, zones, cemetery
   const sectionTotals = useMemo(() => inventorySectionTotals(rows, sectionNames), [rows, sectionNames]);
   const typeCounts = useMemo(() => ({ stack: stacks.length, niche: rows.length }), [rows, stacks]);
   const source = view.kind === 'stack' ? stacks : rows;
+  const search = useDeferredValue(view.search);
   const filtered = useMemo(() => {
-    const matches = filterInventory(source, { cemetery, section: view.section, kind: view.kind, status: view.status, search: view.search });
-    return view.sort === 'location' ? matches : matches.sort((a, b) => a.label.localeCompare(b.label, undefined, { numeric: true, sensitivity: 'base' }) * (view.sort === 'reference-desc' ? -1 : 1));
-  }, [source, cemetery, view.section, view.kind, view.status, view.search, view.sort]);
+    const matches = filterInventory(source, { cemetery, section: view.section, kind: view.kind, status: view.status, search });
+    return view.sort === 'location' ? matches : matches.sort((a, b) => compareReferences(a.label, b.label) * (view.sort === 'reference-desc' ? -1 : 1));
+  }, [source, cemetery, view.section, view.kind, view.status, search, view.sort]);
   const statuses = useMemo(() => view.kind === 'stack' ? ['available', 'occupied', 'partial', 'maintenance', 'other']
     : [...new Set(['available', 'occupied', 'reserved', 'maintenance', ...rows.filter(row => row.kind === view.kind).map(row => row.status).filter(Boolean)])], [rows, view.kind]);
   const pages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE)), page = Math.min(view.page, pages), start = (page - 1) * PAGE_SIZE;
@@ -60,7 +62,8 @@ export default function CPDOPlotRecords({ active, inventoryRows, zones, cemetery
     try { await onRefresh(); } catch (err) { setRefreshError(err.message); }
     finally { setRefreshing(false); }
   };
-  useEffect(() => { if (active) refresh(); }, [active]);
+  // The workspace already loads inventory on entry. Refresh only when a snapshot exists.
+  useEffect(() => { if (active && ready) refresh(); }, [active]);
   const changePage = nextPage => { pageNavigationPending.current = true; update({ page: nextPage }); };
   const switchKind = kind => changeFilter({ kind, status: 'all' });
   const clearFilters = () => changeFilter({ section: 'all', status: 'all', search: '', sort: 'location' });

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import { fetchBurialRecords, fetchBurialRecord, saveBurialConfirmation } from '../../../api.js';
 import BurialSexDetails from './BurialSexDetails.jsx';
 import './BurialRecords.css';
@@ -69,9 +69,21 @@ export default function BurialRecords({ onChanged, readOnly = true }) {
   }
   useEffect(() => { mounted.current = true; refresh(); return () => { mounted.current = false; }; }, []);
   useEffect(() => { if (selected) dialog.current?.showModal(); }, [selected]);
-  const scoped = rows.filter(row => cemetery === 'all' || row.cemetery === cemetery);
-  const missingSex = scoped.filter(row => !sexLabels[row.deceased_gender]).length;
-  const visible = scoped.filter(row => row.verification === tab && (sexFilter === 'all' || !sexLabels[row.deceased_gender]) && `${row.occupant} ${row.location} ${row.application_reference || ''}`.toLowerCase().includes(query.toLowerCase()));
+  const scoped = useMemo(() => cemetery === 'all' ? rows : rows.filter(row => row.cemetery === cemetery), [rows, cemetery]);
+  const { missingSex, tabCounts } = useMemo(() => {
+    const tabCounts = { reserved: 0, pending: 0, confirmed: 0 };
+    let missingSex = 0;
+    for (const row of scoped) {
+      if (Object.hasOwn(tabCounts, row.verification)) tabCounts[row.verification]++;
+      if (!sexLabels[row.deceased_gender]) missingSex++;
+    }
+    return { missingSex, tabCounts };
+  }, [scoped]);
+  const search = useDeferredValue(query).toLowerCase();
+  const visible = useMemo(() => scoped.filter(row => row.verification === tab
+    && (sexFilter === 'all' || !sexLabels[row.deceased_gender])
+    && (!search || `${row.occupant} ${row.location} ${row.application_reference || ''}`.toLowerCase().includes(search))
+  ), [scoped, tab, sexFilter, search]);
   const pages = Math.max(1, Math.ceil(visible.length / 10));
   const currentPage = Math.min(page, pages - 1);
   const historical = selected?.verification !== 'reserved';
@@ -114,7 +126,7 @@ export default function BurialRecords({ onChanged, readOnly = true }) {
     {message && <p role="status" className="br-success">{message}</p>}
     <div className="br-controls"><label>Cemetery<select value={cemetery} onChange={e => { setCemetery(e.target.value); setPage(0); }}><option value="all">All cemeteries</option><option value="old">Old Cemetery</option><option value="new">New Cemetery</option><option value="">Unspecified</option></select></label><label>Search records<input value={query} onChange={e => { setQuery(e.target.value); setPage(0); }} placeholder="Name, application or location" /></label><label>Sex information<select value={sexFilter} onChange={e => { setSexFilter(e.target.value); setPage(0); }}><option value="all">All records</option><option value="missing">Needs sex details</option></select></label></div>
     {!loading && missingSex > 0 && <p className="br-quality" role="status">{missingSex} record{missingSex === 1 ? '' : 's'} in this cemetery view need sex details. {readOnly ? 'Cemetery Staff can complete these from verified records.' : 'Use Complete sex details after checking the cemetery register or death certificate.'}</p>}
-    <div className="br-tabs" role="group" aria-label="Burial record status">{['reserved', 'pending', 'confirmed'].map(key => <button key={key} type="button" aria-pressed={tab === key} onClick={() => { setTab(key); setPage(0); }}>{labels[key]} <strong>{scoped.filter(row => row.verification === key).length}</strong></button>)}</div>
+    <div className="br-tabs" role="group" aria-label="Burial record status">{['reserved', 'pending', 'confirmed'].map(key => <button key={key} type="button" aria-pressed={tab === key} onClick={() => { setTab(key); setPage(0); }}>{labels[key]} <strong>{tabCounts[key]}</strong></button>)}</div>
     <p className="br-help">{tab === 'reserved' ? readOnly ? 'These spaces are held for their assigned occupants and await confirmation by Cemetery Staff after the actual burial.' : 'These spaces are held for their assigned occupants. Confirm only after the actual burial.' : tab === 'pending' ? 'Existing occupied slots remain unavailable while staff check the burial register or confirm the site record.' : 'Confirmed occupancy can have an unknown burial date. Only known actual dates contribute to monthly burial totals.'}</p>
     {loading ? <p role="status">Loading burial records…</p> : <><div className="br-table-wrap"><table><thead><tr><th>Occupant / application</th><th>Location</th><th>Burial date</th><th>Sex</th><th>Record status</th><th>Action</th></tr></thead><tbody>{visible.slice(currentPage * 10, currentPage * 10 + 10).map(row => <tr key={row.id}>
       <td><strong>{row.occupant}</strong><small>{row.application_reference || 'Historical record — no application'}</small></td><td>{row.location}</td><td>{row.verification === 'confirmed' ? dateLabel(row.actual_burial_date) : 'Not confirmed'}</td>

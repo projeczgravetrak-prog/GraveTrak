@@ -10,6 +10,24 @@ export const API_BASE = import.meta.env.DEV ? 'http://127.0.0.1:8000/api' : (imp
 const NICHE_INVENTORY_CACHE_TTL = 30_000;
 let nicheInventoryCache = null;
 let nicheInventoryRequest = null;
+const officeReads = new Map();
+let officeReadsToken;
+
+// Share only pending office requests. Later visits and explicit refreshes can read fresh data.
+export function coalesceOfficeRead(key, load) {
+  const token = getToken();
+  if (officeReadsToken !== token) {
+    officeReads.clear();
+    officeReadsToken = token;
+  }
+  const pending = officeReads.get(key);
+  if (pending) return pending;
+  const request = load().finally(() => {
+    if (officeReads.get(key) === request) officeReads.delete(key);
+  });
+  officeReads.set(key, request);
+  return request;
+}
 
 function clearNicheInventoryCache() {
   nicheInventoryCache = null;
@@ -99,7 +117,11 @@ async function apiFetch(path, { authToken: token = getToken(), ...options } = {}
     if (data === null && response.status !== 204) {
       throw new Error('The server returned an unexpected response. Please try again.');
     }
-    if (options.method && !['GET', 'HEAD'].includes(options.method.toUpperCase()) && /^\/(columbariums|cemetery-sections|burial-records|burial-applications|maintenance-requests)(?:\/|\?)/.test(path)) {
+    const isWrite = options.method && !['GET', 'HEAD'].includes(options.method.toUpperCase());
+    if (isWrite && /^\/(columbariums|cemeteries|cemetery-sections|cemetery-pathways|burial-plots|graves|burial-records|burial-applications|maintenance-requests)(?:\/|\?)/.test(path)) {
+      officeReads.clear();
+    }
+    if (isWrite && /^\/(columbariums|cemetery-sections|burial-records|burial-applications|maintenance-requests)(?:\/|\?)/.test(path)) {
       if (/^\/columbariums(?:\/|\?)/.test(path)) clearNicheInventoryCache();
       announceNicheInventoryChange();
     }
@@ -242,6 +264,7 @@ export function fetchBurialApplications({ view, ...options } = {}) {
 }
 
 export const fetchBurialRecords = (options = {}) => apiFetch('/burial-records/', options);
+export const fetchBurialAnalytics = signal => apiFetch('/burial-records/?view=analytics', { signal });
 export const fetchBurialRecord = id => apiFetch(`/burial-records/${id}/`);
 export const saveBurialSexDetails = (id, payload) => apiFetch(`/burial-records/${id}/sex-details/`,
   { method: 'POST', body: JSON.stringify(payload) });
@@ -257,8 +280,8 @@ export function fetchReportAnalytics(filters = {}) {
   return apiFetch(`/reports/analytics/?${query.toString()}`);
 }
 
-export function fetchBurialApplication(id) {
-  return apiFetch(`/burial-applications/${id}/`);
+export function fetchBurialApplication(id, options = {}) {
+  return apiFetch(`/burial-applications/${id}/`, options);
 }
 
 export const fetchNotificationRecipient = id => apiFetch(`/burial-applications/${id}/notify/`);

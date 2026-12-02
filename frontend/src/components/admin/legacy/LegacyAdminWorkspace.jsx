@@ -71,7 +71,7 @@ import { buildUserPatch } from '../../../utils/shared/userManagement.js';
 import './AdminSettings.css';
 import './AdminApplications.css';
 import './PlanningMap.css';
-import { useCallback, useEffect, useRef, useState, useMemo } from 'react';
+import { useCallback, useDeferredValue, useEffect, useRef, useState, useMemo } from 'react';
 import L from 'leaflet';
 import 'leaflet-draw'; // Import Leaflet.draw JS
 import 'leaflet-draw/dist/leaflet.draw.css'; // Import Leaflet.draw CSS
@@ -85,7 +85,8 @@ import {
   deleteGrave,
   fetchGraves,
   fetchBurialApplications,
-  fetchBurialRecords,
+  fetchBurialAnalytics,
+  coalesceOfficeRead,
   fetchReportAnalytics,
   fetchBurialApplication,
   notifyApplicationIssue,
@@ -445,6 +446,15 @@ export function LegacyAdminWorkspace({ active, role, roleInfo: currentRoleInfo, 
   const [staffMapLoadError, setStaffMapLoadError] = useState('');
   const [sharedMapPathways, setSharedMapPathways] = useState([]);
   const [groundPlots, setGroundPlots] = useState([]);
+  const groundPlotsBySection = useMemo(() => {
+    const groups = new Map();
+    for (const plot of groundPlots) {
+      const key = String(plot.section_record);
+      if (!groups.has(key)) groups.set(key, []);
+      groups.get(key).push(plot);
+    }
+    return groups;
+  }, [groundPlots]);
   const [plotManagerTarget, setPlotManagerTarget] = useState(null);
   const [groundPlotSummary, setGroundPlotSummary] = useState({ total: 0, available: 0, occupied: 0, maintenance: 0, sections: [] });
   const [plotStatusFilter, setPlotStatusFilter] = useState('all');
@@ -500,6 +510,7 @@ export function LegacyAdminWorkspace({ active, role, roleInfo: currentRoleInfo, 
   const [allBurialApplications, setAllBurialApplications] = useState([]);
   const assignedApps = useMemo(() => allBurialApplications.filter(app => isAssignedStatus(app.status)), [allBurialApplications]);
   const [mayorApplicationsLoading, setMayorApplicationsLoading] = useState(true);
+  const waitingForMayorApplications = isMayorRole && mayorApplicationsLoading;
   const [mayorApplicationsError, setMayorApplicationsError] = useState('');
   const [mayorGravesReady, setMayorGravesReady] = useState(false);
   const [mayorGravesError, setMayorGravesError] = useState('');
@@ -509,20 +520,36 @@ export function LegacyAdminWorkspace({ active, role, roleInfo: currentRoleInfo, 
   const [burialAnalyticsReloadToken, setBurialAnalyticsReloadToken] = useState(0);
   useEffect(() => {
     if (!active || !(isMayorRole && selectedPanel === 'panel-mayor-dash' || isStaffRole && selectedPanel === 'panel-admin-dash')) return;
-    let cancelled = false;
+    if (waitingForMayorApplications) return;
     const controller = new AbortController();
     let timer;
+    let pending = false;
     setBurialRecordsLoading(true);
-    const refresh = () => fetchBurialRecords({ signal: controller.signal }).then(rows => {
-      if (!Array.isArray(rows)) throw new Error('Unexpected burial records response.');
-      if (!cancelled) { setConfirmedBurialRecords(rows); setBurialRecordsError(''); }
-    }).catch(() => { if (!cancelled) setBurialRecordsError('Burial records could not be loaded. Refresh to retry.'); })
-      .finally(() => {
-        if (!cancelled) { setBurialRecordsLoading(false); timer = setTimeout(refresh, 15000); }
-      });
+    const refresh = async () => {
+      if (pending || document.hidden || controller.signal.aborted) return;
+      clearTimeout(timer);
+      pending = true;
+      try {
+        const rows = await fetchBurialAnalytics(controller.signal);
+        if (!Array.isArray(rows)) throw new Error('Unexpected burial records response.');
+        if (!controller.signal.aborted) { setConfirmedBurialRecords(rows); setBurialRecordsError(''); }
+      } catch {
+        if (!controller.signal.aborted) setBurialRecordsError('Burial records could not be loaded. Refresh to retry.');
+      } finally {
+        pending = false;
+        if (!controller.signal.aborted) {
+          setBurialRecordsLoading(false);
+          if (!document.hidden) timer = setTimeout(refresh, 15000);
+        }
+      }
+    };
     refresh();
-    return () => { cancelled = true; controller.abort(); clearTimeout(timer); };
-  }, [active, isMayorRole, isStaffRole, selectedPanel, burialAnalyticsReloadToken]);
+    document.addEventListener('visibilitychange', refresh);
+    return () => {
+      controller.abort(); clearTimeout(timer);
+      document.removeEventListener('visibilitychange', refresh);
+    };
+  }, [active, isMayorRole, isStaffRole, selectedPanel, burialAnalyticsReloadToken, waitingForMayorApplications]);
   const [archivedCancelledApps, setArchivedCancelledApps] = useState(() => JSON.parse(localStorage.getItem('gravetrak_archived_cancelled_apps') || '[]'));
   const [selectedCancelledApps, setSelectedCancelledApps] = useState([]);
   const [selectedPendingApps, setSelectedPendingApps] = useState([]);
@@ -575,6 +602,9 @@ export function LegacyAdminWorkspace({ active, role, roleInfo: currentRoleInfo, 
   // States for documents modal and notify modal
   const [isDocumentsModalOpen, setIsDocumentsModalOpen] = useState(false);
   const [selectedAppForDocs, setSelectedAppForDocs] = useState(null);
+  const [openingDocumentsId, setOpeningDocumentsId] = useState(null);
+  const openingDocumentsRequest = useRef(null);
+  useEffect(() => () => openingDocumentsRequest.current?.controller.abort(), []);
   const [rejectReason, setRejectReason] = useState('');
   const [isNotifyModalOpen, setIsNotifyModalOpen] = useState(false);
   const [selectedAppForNotify, setSelectedAppForNotify] = useState(null);
@@ -1476,7 +1506,7 @@ const paginatedUsers = filteredUsers.slice((userPage - 1) * USER_PAGE_SIZE, user
   }, []);
 
   const loadApps = useCallback((signal) => {
-    return fetchBurialApplications({ signal, view: isMayorRole ? 'workspace' : undefined })
+    return fetchBurialApplications({ signal, view: 'workspace' })
       .then((data) => {
         if (signal?.aborted) return;
         if (!Array.isArray(data)) throw new Error('Unexpected application records response.');
@@ -1538,6 +1568,7 @@ const paginatedUsers = filteredUsers.slice((userPage - 1) * USER_PAGE_SIZE, user
           setCancelledNotifs(mergedData.filter(app => app.status === 'cancelled').map(app => ({
             id: app.id, appId: app.application_id, name: app.deceased_name, reason: app.cancellation_reason, date: app.cancelled_at,
           })));
+          return [...pending, ...approved, ...scheduled, ...mergedData.filter(app => isAssignedStatus(app.status)), ...cancelled];
         }
       })
       .catch(err => { if (!signal?.aborted) { console.error(err); setMayorApplicationsError('Application records could not be loaded. Refresh to retry.'); } })
@@ -1643,12 +1674,6 @@ const paginatedUsers = filteredUsers.slice((userPage - 1) * USER_PAGE_SIZE, user
 
   useEffect(() => {
     if (!active || !isPlanningRole || !inventoryLoadReady.plots || !inventoryLoadReady.niches || !cemeterySections.length) return;
-    const plotsBySection = new Map();
-    for (const plot of groundPlots) {
-      const key = String(plot.section_record);
-      if (!plotsBySection.has(key)) plotsBySection.set(key, []);
-      plotsBySection.get(key).push(plot);
-    }
     const slotCounts = new Map();
     const slotCountKey = (cemetery, section) => JSON.stringify([cemetery, normalizeSectionName(section)]);
     for (const slot of columbariumSlots) {
@@ -1659,7 +1684,7 @@ const paginatedUsers = filteredUsers.slice((userPage - 1) * USER_PAGE_SIZE, user
       const props = section.properties || {};
       if (props.is_active === false) return;
       const sectionId = section.id || props.id;
-      const plots = plotsBySection.get(String(sectionId)) || [];
+      const plots = groundPlotsBySection.get(String(sectionId)) || [];
       // Wait for confirmed dimensions; do not invent a two-sided layout while
       // the multi-step section save is still generating its map positions.
       const cemeteryMap = props.cemetery_code || 'old';
@@ -1689,7 +1714,7 @@ const paginatedUsers = filteredUsers.slice((userPage - 1) * USER_PAGE_SIZE, user
           console.error(`Unable to synchronize columbarium layout for ${props.name}:`, error);
         });
     });
-  }, [active, isPlanningRole, inventoryLoadReady, cemeterySections, groundPlots, columbariumSlots]);
+  }, [active, isPlanningRole, inventoryLoadReady, cemeterySections, groundPlotsBySection, columbariumSlots]);
 
   const getColumbariumSectionStats = useCallback((sectionId, cemeteryMap) => {
     const sectionName = normalizeSectionName(sectionId);
@@ -1892,7 +1917,7 @@ const paginatedUsers = filteredUsers.slice((userPage - 1) * USER_PAGE_SIZE, user
           }).catch(error => console.warn('Niche inventory refresh failed:', error.message));
 
         } else if (e.key === 'gravetrak_new_app_trigger' && active) {
-          loadApps();
+          if (isMayorRole) loadApps();
           setToast({ show: true, message: 'New application received! Dashboard updated.', type: 'success' });
           setTimeout(() => setToast(p => ({ ...p, show: false })), 4000);
           } else if (e.key === 'gravetrak_new_service_request' && active) {
@@ -1985,13 +2010,7 @@ const paginatedUsers = filteredUsers.slice((userPage - 1) * USER_PAGE_SIZE, user
   useEffect(() => {
     if (!active) return;
 
-    setInventoryLoadReady({ plots: false, niches: false });
-    setNicheRecordsError('');
-
-    // Force sync local storage kapag nag-switch account sa iisang browser
-
-
-    fetchGraves()
+    coalesceOfficeRead('graves', () => fetchGraves())
       .then(async (data) => {
         if (!Array.isArray(data)) throw new Error('Unexpected grave inventory response.');
         setGraveData(data);
@@ -2000,8 +2019,24 @@ const paginatedUsers = filteredUsers.slice((userPage - 1) * USER_PAGE_SIZE, user
       })
       .catch((err) => { setError(err.message); setMayorGravesError('Grave inventory could not be loaded. Refresh to retry.'); });
 
+    const timeout = setTimeout(() => {
+      if (isStaffRole) safeInvalidateMap(adminMapRef.current);
+      if (isPlanningRole) safeInvalidateMap(planningMapRef.current);
+    }, 120);
+    return () => clearTimeout(timeout);
+  }, [active, isPlanningRole, isStaffRole]);
+
+  const mayorInventoryRequested = useRef(false);
+  const mayorNeedsInventory = isMayorRole && (selectedPanel === 'panel-mayor-dash' ? !waitingForMayorApplications
+    : ['panel-columbarium', 'panel-columbarium-records', 'panel-reports'].includes(selectedPanel));
+  useEffect(() => {
+    if (!active || (isMayorRole && (!mayorNeedsInventory || mayorInventoryRequested.current))) return;
+    if (isMayorRole) mayorInventoryRequested.current = true;
+    setInventoryLoadReady({ plots: false, niches: false });
+    setNicheRecordsError('');
+
     if (isPlanningRole || isMayorRole) {
-      Promise.all([fetchCemeteries(), fetchBurialPlots(), fetchBurialPlotSummary()])
+      Promise.all([fetchCemeteries(), coalesceOfficeRead('plots', fetchBurialPlots), fetchBurialPlotSummary()])
         .then(([cemeteryRows, plotRows, summary]) => {
           if (!Array.isArray(plotRows)) throw new Error('Unexpected plot inventory response.');
           setInventoryLoadReady(current => ({ ...current, plots: true }));
@@ -2015,8 +2050,6 @@ const paginatedUsers = filteredUsers.slice((userPage - 1) * USER_PAGE_SIZE, user
           setGroundPlots([]);
         });
     }
-
-    if (!isMayorRole) loadApps();
 
     fetchColumbariums()
       .then(data => {
@@ -2041,19 +2074,14 @@ const paginatedUsers = filteredUsers.slice((userPage - 1) * USER_PAGE_SIZE, user
         setNicheRecordsError('Active niche records could not be loaded. Retry loading records.');
       });
 
-    const timeout = setTimeout(() => {
-      if (isStaffRole) safeInvalidateMap(adminMapRef.current);
-      if (isPlanningRole) safeInvalidateMap(planningMapRef.current);
-    }, 120);
-    return () => clearTimeout(timeout);
-  }, [active, loadApps, isPlanningRole, isStaffRole, isMayorRole]);
+  }, [active, isPlanningRole, isMayorRole, mayorNeedsInventory]);
 
   useEffect(() => {
     if (!active || !isStaffRole) return undefined;
     let cancelled = false;
     setGroundPlotsLoading(true);
     setPlotDataError('');
-    Promise.all([fetchBurialPlots(), fetchCemeterySections()])
+    Promise.all([coalesceOfficeRead('plots', fetchBurialPlots), coalesceOfficeRead('sections', fetchCemeterySections)])
       .then(([data, sections]) => {
         if (cancelled) return;
         setSharedMapSections(sections.features || []);
@@ -2124,40 +2152,22 @@ const paginatedUsers = filteredUsers.slice((userPage - 1) * USER_PAGE_SIZE, user
     }
   }, [highContrast]);
 
-  useEffect(() => {
-    const handleResize = () => {
-      if (window.innerWidth <= 768) {
-        setSidebarCollapsed(true);
-      } else {
-        setSidebarCollapsed(false);
-      }
-    };
-    window.addEventListener('resize', handleResize);
-    return () => window.removeEventListener('resize', handleResize);
-  }, []);
-
-  useEffect(() => {
-    const timeout = setTimeout(() => {
-      window.dispatchEvent(new Event('resize'));
-    }, 300);
-    return () => clearTimeout(timeout);
-  }, [sidebarCollapsed]);
-
-  // Fetch Catch Block: Fetch cemetery sections when the planning panel is active
+  const usesPlanningOverlays = (isPlanningRole && ['panel-planning', 'panel-planning-dash', 'panel-columbarium', 'panel-graves'].includes(selectedPanel))
+    || ((isStaffRole || isMayorRole) && selectedPanel === 'panel-columbarium');
   useEffect(() => {
     // Apartment Niches uses active CPDO zones as its section source.  Load the
     // same current zoning data when that panel is opened, not only after the
     // user has first visited the Planning Map or dashboard.
-    if (active && ((isPlanningRole && ['panel-planning', 'panel-planning-dash', 'panel-columbarium', 'panel-graves'].includes(selectedPanel))
-      || ((isStaffRole || isMayorRole) && selectedPanel === 'panel-columbarium'))) {
+    if (active && usesPlanningOverlays) {
       let cancelled = false;
+      setPlanningOverlaysReady(false);
 
       const loadCemeterySections = async () => {
         try {
           setCemeterySectionsError('');
           const [sectionResult, pathwayResult] = await Promise.allSettled([
-            fetchCemeterySections(),
-            fetchCemeteryPathways(),
+            coalesceOfficeRead('sections', fetchCemeterySections),
+            coalesceOfficeRead('pathways', fetchCemeteryPathways),
           ]);
           if (cancelled) return;
           if (sectionResult.status === 'rejected') throw sectionResult.reason;
@@ -2194,19 +2204,20 @@ const paginatedUsers = filteredUsers.slice((userPage - 1) * USER_PAGE_SIZE, user
       };
 
       loadCemeterySections();
-      return () => {
-        cancelled = true;
-        setPlanningOverlaysReady(false);
-      };
+      return () => { cancelled = true; };
     }
-  }, [active, isPlanningRole, isStaffRole, isMayorRole, selectedPanel, planningReloadToken]);
+  }, [active, isPlanningRole, usesPlanningOverlays, planningReloadToken]);
 
   useEffect(() => {
     if (!active || !isStaffRole || selectedPanel !== 'panel-admin-map') return;
     let cancelled = false;
     setStaffMapReady(false);
     setStaffMapLoadError('');
-    Promise.all([fetchCemeterySections(), fetchCemeteryPathways(), fetchBurialPlots()])
+    Promise.all([
+      coalesceOfficeRead('sections', fetchCemeterySections),
+      coalesceOfficeRead('pathways', fetchCemeteryPathways),
+      coalesceOfficeRead('plots', fetchBurialPlots),
+    ])
       .then(([sectionData, pathwayData, plotRows]) => {
         if (cancelled) return;
         setSharedMapSections(Array.isArray(sectionData?.features) ? sectionData.features : []);
@@ -2253,13 +2264,9 @@ const paginatedUsers = filteredUsers.slice((userPage - 1) * USER_PAGE_SIZE, user
     setIsDrawingMode(false);
     setNewSectionGeometry(null);
     setIsNewSectionModalOpen(false);
-    setCemeterySections([]);
-    setPlanningOverlaysReady(false);
     clearPathwayDraft();
-    setCemeteryPathways([]);
     setIsDrawingPathway(false);
     setIsPathwayModalOpen(false);
-    setCemeterySectionsError('');
   }, [isPlanningRole, selectedPanel]);
 
   // Filter grave data for admin map
@@ -3407,11 +3414,11 @@ const paginatedUsers = filteredUsers.slice((userPage - 1) * USER_PAGE_SIZE, user
   const sectionOptions = useMemo(() => {
     return zonedSectionOptionsByCemetery[activeColumbariumMap] || [];
   }, [zonedSectionOptionsByCemetery, activeColumbariumMap]);
-  const zonedColumbariumSlots = useMemo(() => columbariumSlots.filter(slot =>
-    (zonedSectionOptionsByCemetery[slot.cemeteryMap] || []).some(section =>
-      normalizeSectionName(section) === normalizeSectionName(slot.section)
-    )
-  ), [columbariumSlots, zonedSectionOptionsByCemetery]);
+  const zonedColumbariumSlots = useMemo(() => {
+    const names = Object.fromEntries(Object.entries(zonedSectionOptionsByCemetery).map(([cemetery, sections]) =>
+      [cemetery, new Set(sections.map(normalizeSectionName))]));
+    return columbariumSlots.filter(slot => names[slot.cemeteryMap]?.has(normalizeSectionName(slot.section)));
+  }, [columbariumSlots, zonedSectionOptionsByCemetery]);
   useEffect(() => {
     if (!sectionOptions.length) return;
     const isCurrentSectionMapped = sectionOptions.some(section =>
@@ -3441,7 +3448,7 @@ const paginatedUsers = filteredUsers.slice((userPage - 1) * USER_PAGE_SIZE, user
     (section.properties?.cemetery_code || 'old') === activeColumbariumMap
   );
   const matchingSectionId = matchingPlanningSection?.id || matchingPlanningSection?.properties?.id;
-  const matchingGroundPlots = groundPlots.filter(plot => String(plot.section_record) === String(matchingSectionId));
+  const matchingGroundPlots = groundPlotsBySection.get(String(matchingSectionId)) || [];
   const configuredSectionLayout = getSectionLayout(matchingPlanningSection, matchingGroundPlots);
   const isDoubleSidedLayout = configuredSectionLayout
     ? configuredSectionLayout.rows === 2
@@ -3456,12 +3463,12 @@ const paginatedUsers = filteredUsers.slice((userPage - 1) * USER_PAGE_SIZE, user
     const layouts = new Map();
     for (const section of cemeterySections) {
       const props = section.properties || {};
-      const plots = groundPlots.filter(plot => String(plot.section_record) === String(section.id || props.id));
+      const plots = groundPlotsBySection.get(String(section.id || props.id)) || [];
       const layout = getSectionLayout(section, plots);
       if (layout) layouts.set(`${props.cemetery_code || 'old'}:${normalizeSectionName(props.name)}`, layout);
     }
     return layouts;
-  }, [cemeterySections, groundPlots]);
+  }, [cemeterySections, groundPlotsBySection]);
   const getSlotPosition = slot => getNichePosition(slot, nicheLayouts.get(`${slot.cemeteryMap || slot.cemetery_map || 'old'}:${normalizeSectionName(slot.section)}`));
   const getColumbariumSide = slot => getSlotPosition(slot).side;
   const getColumbariumDisplayCol = slot => getSlotPosition(slot).column;
@@ -3470,16 +3477,22 @@ const paginatedUsers = filteredUsers.slice((userPage - 1) * USER_PAGE_SIZE, user
     ...resolvePlanningSections(sharedMapSections, siteData.features, 'old'),
     ...resolvePlanningSections(sharedMapSections, anotherMapData.features, 'new'),
   ], [sharedMapSections]);
-  const staffInventory = useMemo(() => staffMapInventory(groundPlots, columbariumSlots, activeAdminCemetery), [groundPlots, columbariumSlots, activeAdminCemetery]);
+  const staffInventory = useMemo(() => staffMapInventory(
+    isStaffRole ? groundPlots : [], isStaffRole ? columbariumSlots : [], activeAdminCemetery
+  ), [isStaffRole, groundPlots, columbariumSlots, activeAdminCemetery]);
   const staffMapPlots = staffInventory.positions;
-  const staffMapSections = [...new Set(staffMapPlots.map(plot => plot.section_name || plot.section).filter(Boolean))].sort(compareInventorySections);
-  const staffMapCounts = staffMapPlots.reduce((counts, plot) => { const key = String(plot.status || '').toLowerCase(); if (Object.hasOwn(counts, key)) counts[key]++; return counts; }, { available: 0, occupied: 0, reserved: 0, maintenance: 0 });
+  const staffMapSections = useMemo(() => [...new Set(staffMapPlots.map(plot => plot.section_name || plot.section).filter(Boolean))].sort(compareInventorySections), [staffMapPlots]);
+  const staffMapCounts = useMemo(() => staffMapPlots.reduce((counts, plot) => {
+    const key = String(plot.status || '').toLowerCase();
+    if (Object.hasOwn(counts, key)) counts[key]++;
+    return counts;
+  }, { available: 0, occupied: 0, reserved: 0, maintenance: 0 }), [staffMapPlots]);
   const staffMapUnrecordedCount = Math.max(0, staffMapPlots.length - staffMapCounts.available - staffMapCounts.occupied - staffMapCounts.reserved - staffMapCounts.maintenance);
-  const staffMapVisibleCount = staffMapPlots.filter(plot => {
+  const staffMapVisibleCount = useMemo(() => staffMapPlots.filter(plot => {
     const statusMatch = staffMapStatusFilter === 'all' || plot.status === staffMapStatusFilter;
     const sectionMatch = staffMapSectionFilter === 'all' || (plot.section_name || plot.section) === staffMapSectionFilter;
     return statusMatch && sectionMatch;
-  }).length;
+  }).length, [staffMapPlots, staffMapStatusFilter, staffMapSectionFilter]);
 
   const handleCreateGrave = async () => {
     try {
@@ -4470,23 +4483,43 @@ const paginatedUsers = filteredUsers.slice((userPage - 1) * USER_PAGE_SIZE, user
   };
 
   const handleViewDocuments = async (app) => {
+    if (openingDocumentsRequest.current?.id === app.id) return false;
+    openingDocumentsRequest.current?.controller.abort();
+    const controller = new AbortController();
+    openingDocumentsRequest.current = { id: app.id, controller };
+    setOpeningDocumentsId(app.id);
     try {
-      const fullApp = await fetchBurialApplication(app.id);
+      const fullApp = await fetchBurialApplication(app.id, { signal: controller.signal });
+      if (controller.signal.aborted) return false;
       setSelectedAppForDocs(fullApp);
       setRejectReason('');
       setIsDocumentsModalOpen(true);
       return fullApp;
     } catch (err) {
-      showToast(`Failed to load documents: ${err.message}`, 'error');
+      if (!controller.signal.aborted) showToast(`Failed to load documents: ${err.message}`, 'error');
       return false;
+    } finally {
+      if (openingDocumentsRequest.current?.controller === controller) {
+        openingDocumentsRequest.current = null;
+        if (!controller.signal.aborted) setOpeningDocumentsId(null);
+      }
     }
   };
 
   const handleDocumentReview = async (doc, verificationStatus, remarks = '') => {
+    const applicationId = selectedAppForDocs.id;
     try {
-      await reviewBurialDocument(doc.id, verificationStatus, remarks);
-      const refreshed = await fetchBurialApplication(selectedAppForDocs.id);
-      setSelectedAppForDocs(refreshed);
+      const result = await reviewBurialDocument(doc.id, verificationStatus, remarks);
+      if (result?.document?.id === doc.id && result.document_completeness) {
+        setSelectedAppForDocs(current => current?.id === applicationId ? {
+          ...current,
+          documents: current.documents.map(item => item.id === doc.id ? result.document : item),
+          document_completeness: result.document_completeness,
+        } : current);
+      } else {
+        const refreshed = await fetchBurialApplication(applicationId);
+        setSelectedAppForDocs(current => current?.id === applicationId ? refreshed : current);
+      }
       showToast(verificationStatus === 'complete' ? 'Document marked complete.' : 'Document marked Needs Correction. Finalize the review to notify the applicant.', 'success');
     } catch (err) {
       showToast(`Document review failed: ${err.message}`, 'error');
@@ -4569,10 +4602,12 @@ const paginatedUsers = filteredUsers.slice((userPage - 1) * USER_PAGE_SIZE, user
   };
 
   const handleExportMasterCSV = async () => {
-    let officeAuditCsv;
+    let officeAuditCsv, allApps;
     try {
-      const { blob } = await fetchOfficeAuditExport();
+      const [{ blob }, applications] = await Promise.all([fetchOfficeAuditExport(), loadApps()]);
+      if (!Array.isArray(applications)) throw new Error('Unable to load applications for export. Please retry.');
       officeAuditCsv = await blob.text();
+      allApps = applications;
     } catch (error) {
       showToast(error.message || 'Unable to export your office audit logs.', 'error');
       return;
@@ -4596,7 +4631,6 @@ const paginatedUsers = filteredUsers.slice((userPage - 1) * USER_PAGE_SIZE, user
 
     csvString += '--- BURIAL APPLICATIONS ---\n';
     csvString += ['Application ID', 'Applicant', 'Deceased', 'Date Submitted', 'Status'].join(',') + '\n';
-    const allApps = [...pendingApps, ...approvedApps, ...scheduledApps, ...assignedApps, ...cancelledApps];
     allApps.forEach(app => {
       csvString += [escapeCsv(app.application_id), escapeCsv(app.applicant_name), escapeCsv(app.deceased_name), escapeCsv(new Date(app.created_at).toLocaleDateString()), escapeCsv(app.status_display)].join(',') + '\n';
     });
@@ -4964,14 +4998,15 @@ Date: ${new Date().toLocaleString()}`;
     });
   };
 
-  const filteredPendingApps = useMemo(() => selectApplicationList(pendingApps, applicationSearch, applicationFilters), [pendingApps, applicationSearch, applicationFilters]);
-  const filteredApprovedApps = useMemo(() => selectApplicationList(approvedApps, applicationSearch, applicationFilters), [approvedApps, applicationSearch, applicationFilters]);
-  const filteredScheduledApps = useMemo(() => selectApplicationList(scheduledApps, applicationSearch, applicationFilters), [scheduledApps, applicationSearch, applicationFilters]);
+  const applicationSearchResultsQuery = useDeferredValue(applicationSearch);
+  const filteredPendingApps = useMemo(() => selectApplicationList(pendingApps, applicationSearchResultsQuery, applicationFilters), [pendingApps, applicationSearchResultsQuery, applicationFilters]);
+  const filteredApprovedApps = useMemo(() => selectApplicationList(approvedApps, applicationSearchResultsQuery, applicationFilters), [approvedApps, applicationSearchResultsQuery, applicationFilters]);
+  const filteredScheduledApps = useMemo(() => selectApplicationList(scheduledApps, applicationSearchResultsQuery, applicationFilters), [scheduledApps, applicationSearchResultsQuery, applicationFilters]);
   const finalizedApps = useMemo(() => visibleOfficeRecords(allBurialApplications.filter(isFinalizedApplication), mayorArchive.rows, 'application'), [allBurialApplications, mayorArchive.rows]);
   const finalizedCompleted = finalizedApps.filter(app => app.status === 'completed').length;
-  const filteredFinalizedApps = useMemo(() => selectApplicationList(finalizedApps, applicationSearch, applicationFilters), [finalizedApps, applicationSearch, applicationFilters]);
-  const filteredCancelledApps = useMemo(() => selectApplicationList(visibleOfficeRecords(cancelledApps, mayorArchive.rows, 'application'), applicationSearch, applicationFilters), [cancelledApps, mayorArchive.rows, applicationSearch, applicationFilters]);
-  const filteredAllTransferRequests = useMemo(() => selectApplicationList(visibleOfficeRecords(transferRecordView === 'closed' ? closedTransferRequests : allTransferRequests, mayorArchive.rows, 'transfer'), applicationSearch, applicationFilters), [transferRecordView, closedTransferRequests, allTransferRequests, mayorArchive.rows, applicationSearch, applicationFilters]);
+  const filteredFinalizedApps = useMemo(() => selectApplicationList(finalizedApps, applicationSearchResultsQuery, applicationFilters), [finalizedApps, applicationSearchResultsQuery, applicationFilters]);
+  const filteredCancelledApps = useMemo(() => selectApplicationList(visibleOfficeRecords(cancelledApps, mayorArchive.rows, 'application'), applicationSearchResultsQuery, applicationFilters), [cancelledApps, mayorArchive.rows, applicationSearchResultsQuery, applicationFilters]);
+  const filteredAllTransferRequests = useMemo(() => selectApplicationList(visibleOfficeRecords(transferRecordView === 'closed' ? closedTransferRequests : allTransferRequests, mayorArchive.rows, 'transfer'), applicationSearchResultsQuery, applicationFilters), [transferRecordView, closedTransferRequests, allTransferRequests, mayorArchive.rows, applicationSearchResultsQuery, applicationFilters]);
   const applicationsByTab = {
     pending: filteredPendingApps,
     approved: filteredApprovedApps,
@@ -4991,7 +5026,8 @@ Date: ${new Date().toLocaleString()}`;
   const currentApplicationPage = Math.min(applicationPages[appTab] || 1, currentApplicationPages);
   const setCurrentApplicationPage = page => setApplicationPages(current => ({ ...current, [appTab]: page }));
 
-  const dashboardApproved = [...approvedApps, ...scheduledApps, ...assignedApps].sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
+  const dashboardApproved = useMemo(() => [...approvedApps, ...scheduledApps, ...assignedApps]
+    .sort((a, b) => new Date(b.created_at) - new Date(a.created_at)), [approvedApps, scheduledApps, assignedApps]);
   const dashboardTransferRequests = allTransferRequests.filter(req => belongsToCemeteryOrIsUnassigned(req, activeMayorCemetery));
 
   const unreadSupportCount = regularMessages.filter(m => !m.isRead).length;
@@ -6183,7 +6219,7 @@ Date: ${new Date().toLocaleString()}`;
         }
         <div className="main" id="main-panels">
           {(isStaffRole || isMayorRole) && selectedPanel === 'panel-burial-records' && <div className="panel active"><div className="scroll-panel"><BurialRecords readOnly={!isStaffRole} onChanged={() => {
-            loadApps();
+            if (isMayorRole) loadApps();
             fetchColumbariums().then(rows => setColumbariumSlots(processSlots(rows))).catch(error => showToast(error.message, 'error'));
             fetchBurialPlots().then(setGroundPlots).catch(error => showToast(error.message, 'error'));
             fetchGraves().then(setGraveData).catch(error => showToast(error.message, 'error'));
@@ -6587,7 +6623,7 @@ Date: ${new Date().toLocaleString()}`;
                 inventoryError={plotDataError || mayorGravesError}
                 onPrepareReport={report => { setNewReport(report); setIsReportModalOpen(true); }}
               /></DeferredPanelContent>}
-              {isMayorRole && <CauseOfDeathAnalytics active={active && selectedPanel === 'panel-mayor-dash'} />}
+              {isMayorRole && <CauseOfDeathAnalytics active={active && selectedPanel === 'panel-mayor-dash' && !mayorApplicationsLoading} />}
               <div key={activeMayorCemetery} className="mayor-analytics-grid">
                 <div className="mayor-stat-card mayor-analytics-card">
                   <div className="mayor-analytics-header">
@@ -6809,7 +6845,7 @@ Date: ${new Date().toLocaleString()}`;
                   application={app} stage="pending" selected={selectedPendingApps.includes(app.id)}
                   onSelect={() => setSelectedPendingApps(current => current.includes(app.id) ? current.filter(id => id !== app.id) : [...current, app.id])}
                   dateLabel={formatProcessingDate} waiting={applicationWaitingLabel(app)}
-                  footer={<><button type="button" className="btn btn-ghost" onClick={() => handleOpenNotifyModal(app)}>Notify applicant</button><button type="button" className="btn btn-primary" onClick={() => handleViewDocuments(app)}>Review Documents<ApplicationIcon name="arrow"/></button></>}/>)}
+                  footer={<><button type="button" className="btn btn-ghost" onClick={() => handleOpenNotifyModal(app)}>Notify applicant</button><button type="button" className="btn btn-primary" disabled={openingDocumentsId === app.id} onClick={() => handleViewDocuments(app)}>{openingDocumentsId === app.id ? 'Opening documents…' : 'Review Documents'}<ApplicationIcon name="arrow"/></button></>}/>)}
                 {appTab === 'approved' && paginatedApplications.approved.map(app => <ApplicationCard key={app.id}
                   application={app} stage="approved" dateLabel={formatProcessingDate}
                   footer={<button type="button" className="btn btn-primary" onClick={() => handleOpenInterviewModal(app)}><ApplicationIcon name="calendar"/>Schedule Interview</button>}/>)}
